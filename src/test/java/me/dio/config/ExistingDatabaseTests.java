@@ -15,7 +15,7 @@ import java.sql.DriverManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Simula o banco da Railway, que já tinha tabelas e dados antes do Flyway
+// Simula o banco da Railway: as tabelas são anteriores ao Flyway, que marcou o V1 como feito
 @ActiveProfiles("prd")
 @SpringBootTest(properties = {
         "spring.datasource.url=" + ExistingDatabaseTests.URL,
@@ -35,11 +35,12 @@ class ExistingDatabaseTests {
     private JdbcTemplate jdbc;
 
     @BeforeAll
-    static void createDatabaseWithoutFlyway() throws Exception {
+    static void createDatabaseMarkedByFlyway() throws Exception {
         try (Connection connection = DriverManager.getConnection(URL, "sa", "")) {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V1__cria_tabelas.sql"));
             connection.createStatement().execute("insert into tb_user (name) values ('Maria')");
         }
+        Flyway.configure().dataSource(URL, "sa", "").baselineVersion("1").load().baseline();
     }
 
     @Test
@@ -48,7 +49,7 @@ class ExistingDatabaseTests {
     }
 
     @Test
-    void marksFirstVersionAsDoneWithoutRunningIt() {
+    void doesNotRunFirstVersionAgain() {
         assertThat(flyway.info().applied()).singleElement()
                 .satisfies(migration -> {
                     assertThat(migration.getVersion().getVersion()).isEqualTo("1");

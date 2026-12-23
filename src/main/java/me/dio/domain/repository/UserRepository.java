@@ -10,4 +10,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByAccountNumber(String accountNumber);
 
     boolean existsByCardNumber(String cardNumber);
+
+    boolean existsByAccountNumberAndIdNot(String accountNumber, Long id);
+
+    boolean existsByCardNumberAndIdNot(String cardNumber, Long id);
 }

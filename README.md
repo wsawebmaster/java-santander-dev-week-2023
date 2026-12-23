@@ -71,6 +71,16 @@ O passo a passo é o mesmo no local e no online. Só muda o endereço.
  2. Digite o `id` que você anotou e clique em **Execute**.
  3. Deve aparecer o código `200` com os dados do usuário.
 
+**Outras operações:**
+
+| Endereço | O que faz | Resposta |
+|---|---|---|
+| `GET /users` | Lista todos os usuários | `200` |
+| `PUT /users/{id}` | Altera um usuário. Use o mesmo formato do [exemplo de cadastro](#exemplo-de-cadastro) | `200` |
+| `DELETE /users/{id}` | Exclui o usuário, com a conta, o cartão, as features e as news dele | `204`, sem texto |
+
+> **Atenção:** o `PUT` troca **todos** os dados. O que você não enviar fica vazio, por isso envie também o que não mudou. A exclusão não pode ser desfeita.
+
 ### Pelo terminal (PowerShell 7)
 
 Escolha **um** dos endereços:
@@ -98,6 +108,18 @@ $body = @"
 "@
 $usuario = Invoke-RestMethod "$api/users" -Method Post -ContentType "application/json" -Body $body @login
 Invoke-RestMethod "$api/users/$($usuario.id)" @login
+```
+
+Liste, altere e exclua esse mesmo usuário:
+
+```powershell
+Invoke-RestMethod "$api/users" @login
+
+$usuario.name = "Teste alterado"
+$body = $usuario | ConvertTo-Json -Depth 5
+Invoke-RestMethod "$api/users/$($usuario.id)" -Method Put -ContentType "application/json; charset=utf-8" -Body $body @login
+
+Invoke-RestMethod "$api/users/$($usuario.id)" -Method Delete @login
 ```
 
 ### Exemplo de cadastro
@@ -136,8 +158,9 @@ Para cadastrar mais de um usuário, troque o número da conta (`account.number`)
 
 | Código | Significado |
 |---|---|
-| `200` | Usuário encontrado |
+| `200` | Deu certo: usuários listados, encontrado ou alterado |
 | `201` | Usuário cadastrado |
+| `204` | Usuário excluído |
 | `400` | O JSON está com erro de escrita, ou o `id` não é um número |
 | `401` | Faltou o login, ou o usuário ou a senha estão errados. Veja [Login da API online](#-login-da-api-online) |
 | `404` com `Resource ID not found.` | Não existe usuário com esse `id`. A API está funcionando |
@@ -319,6 +342,7 @@ O resultado esperado é `Started Application`. Se o banco estiver vazio, as tabe
 | `Schema validation: missing table` ou `missing column` | A conexão está certa, mas as tabelas do banco não são as que o código espera. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | `JDBC URL invalid port number: ${PGPORT}` | Faltam `PGHOST` ou `PGPORT` no `.env`, ou o arquivo não está na raiz do projeto |
 | `Could not resolve placeholder 'API_USER'` ou `'API_PASSWORD'` | Falta o login da API no `.env` |
+| `Found non-empty schema(s) "public" but no schema history table` | O banco tem tabelas anteriores ao Flyway, por exemplo de uma cópia de segurança antiga. Inicie uma vez com a variável `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` e depois remova-a |
 | `UnknownHostException` | O `PGHOST` está errado ou é o endereço interno |
 | `Connection refused` ou `timed out` | Confira o `PGPORT` e se o TCP Proxy está ativo |
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD` |
@@ -402,9 +426,10 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 |---|---|---|
 | **Segurança** | A API online era aberta a qualquer pessoa | Exige usuário e senha, inclusive no Swagger. Veja [Login da API online](#-login-da-api-online) |
 | **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
+| **Operações** | Só cadastrar e consultar um usuário por vez | Também listar, alterar e excluir. Veja [Testar a API](#-testar-a-api) |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 40 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 49 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
