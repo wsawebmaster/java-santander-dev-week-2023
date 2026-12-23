@@ -1,13 +1,13 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:sdw2023
+    url: jdbc:h2:mem:sdw2023;MODE=PostgreSQL
     username: sdw2023
     password:
   jpa:
     show-sql: true
     open-in-view: false
     hibernate:
-      ddl-auto: create # validate | update | create | create-drop
+      ddl-auto: validate # quem cria as tabelas é o Flyway (db/migration)
     properties:
       hibernate:
         format_sql: true
