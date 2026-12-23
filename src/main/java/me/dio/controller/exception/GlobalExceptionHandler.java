@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -35,8 +36,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>("Invalid request: check the JSON and the ID.", HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(NoSuchElementException.class)
-    public ResponseEntity<String> handleNotFoundException(NoSuchElementException notFoundException) {
+    // O segundo caso é o de um usuário excluído por outra requisição ao mesmo tempo
+    @ExceptionHandler({NoSuchElementException.class, ObjectOptimisticLockingFailureException.class})
+    public ResponseEntity<String> handleNotFoundException(Exception notFoundException) {
         return new ResponseEntity<>("Resource ID not found.", HttpStatus.NOT_FOUND);
     }
 

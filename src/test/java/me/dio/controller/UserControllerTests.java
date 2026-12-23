@@ -19,7 +19,9 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -134,6 +136,7 @@ class UserControllerTests {
 
     @Test
     void listsUsersInOrderWithoutRepeatingItems() {
+        create(user("Outra", unique(), unique()), String.class);
         long first = create(userWithItems("Ana", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
         long second = create(user("Bia", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
 
@@ -142,7 +145,9 @@ class UserControllerTests {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         var ids = new ArrayList<Long>();
         response.getBody().forEach(user -> ids.add(user.get("id").asLong()));
-        assertThat(ids).contains(first, second).isSorted().doesNotHaveDuplicates();
+        // Compara com o banco, para perceber se faltar alguém na lista
+        assertThat(ids).contains(first, second)
+                .isEqualTo(jdbc.queryForList("select id from tb_user order by id", Long.class));
         var listed = response.getBody().get(ids.indexOf(first));
         assertThat(listed.get("features")).hasSize(2);
         assertThat(listed.get("news")).hasSize(2);
@@ -243,6 +248,26 @@ class UserControllerTests {
         assertThat(update(999999, user("Ana", unique(), unique()), String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(count("tb_user")).isEqualTo(before);
+    }
+
+    @Test
+    void rejectsNullBody() {
+        long id = create(user("Ana", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
+
+        assertThat(create("null", String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(update(id, "null", String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void answersNotFoundWhenAnotherRequestDeletesFirst() {
+        for (int i = 0; i < 20; i++) {
+            long id = create(userWithItems("Ana", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
+
+            var requests = Stream.generate(() -> CompletableFuture.supplyAsync(() -> delete(id).getStatusCode().value()))
+                    .limit(4).toList();
+
+            assertThat(requests.stream().map(CompletableFuture::join)).containsExactlyInAnyOrder(204, 404, 404, 404);
+        }
     }
 
     private long count(String table) {
