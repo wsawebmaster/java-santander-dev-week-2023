@@ -130,36 +130,66 @@ sh ./gradlew test
 
 ### Perfil de produção
 
-O perfil `prd` usa PostgreSQL. Para rodar localmente com ele, copie o arquivo de exemplo na raiz do projeto:
+O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/).
+
+#### 1. Ative o acesso público do banco (TCP Proxy)
+
+O endereço que termina em `.railway.internal` só funciona dentro da Railway. Para conectar do seu computador, é preciso um endereço público:
+
+ 1. No projeto da Railway, abra o serviço do **Postgres** e vá em **Settings → Networking**.
+ 2. Em **Public Networking**, adicione um **TCP Proxy** com a porta `5432`.
+ 3. Aplique a mudança (**Deploy**), se a Railway pedir.
+ 4. Copie o endereço gerado, parecido com `exemplo.proxy.rlwy.net:12345`.
+
+Se preferir usar a [CLI da Railway](https://docs.railway.com/guides/cli), rode os comandos abaixo e copie o `endpoint` exibido (troque `Postgres` se o seu serviço tiver outro nome):
+
+```shell
+railway login
+railway link
+railway tcp-proxy create --port 5432 --service Postgres --json
+```
+
+> **Atenção:** com o TCP Proxy ativo, o banco aceita conexões da internet, protegido por usuário e senha, e o tráfego pode ser cobrado. Remova o TCP Proxy quando não precisar mais dele.
+
+#### 2. Crie o arquivo `.env`
+
+Na raiz do projeto, copie o arquivo de exemplo:
 
 ```shell
 cp .env.example .env
 ```
 
-Preencha o `.env` com os dados do seu banco, sem aspas. Na Railway, use os dados da `DATABASE_PUBLIC_URL`, que fica na aba Variables do PostgreSQL. O `.env` contém a senha e não deve ir para o Git (já está no `.gitignore`).
+O `.env` guarda a senha do banco e não deve ir para o Git (já está no `.gitignore`).
 
-Nesse perfil a aplicação apenas valida as tabelas. **Só na primeira vez**, com o banco vazio, crie-as assim:
+#### 3. Preencha o `.env`
+
+| Variável | De onde copiar |
+|---|---|
+| `PGHOST` | Endereço do TCP Proxy, só a parte **antes** dos dois-pontos |
+| `PGPORT` | Endereço do TCP Proxy, só o número **depois** dos dois-pontos |
+| `PGDATABASE`, `PGUSER` e `PGPASSWORD` | Variáveis de mesmo nome, na aba **Variables** do Postgres |
+
+Exemplo com valores fictícios:
+
+```properties
+PGHOST=exemplo.proxy.rlwy.net
+PGPORT=12345
+PGDATABASE=railway
+PGUSER=postgres
+PGPASSWORD=sua-senha
+```
+
+ - Não use aspas nem espaços em volta dos valores.
+ - Não copie `PGHOST` e `PGPORT` da aba Variables: esses são os endereços internos.
+ - No `PGHOST`, coloque só o nome do servidor, e não a URL inteira (`postgresql://...`).
+
+#### 4. Mude para o perfil `prd` e teste a conexão
+
+Se a aplicação estiver rodando, encerre-a com `Ctrl+C`. Depois:
 
 Windows (PowerShell):
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = "prd"
-$env:SPRING_JPA_HIBERNATE_DDLAUTO = "update"
-.\gradlew.bat bootRun
-```
-
-Linux/macOS:
-
-```bash
-SPRING_PROFILES_ACTIVE=prd SPRING_JPA_HIBERNATE_DDLAUTO=update sh ./gradlew bootRun
-```
-
-Depois de `Started Application`, encerre com `Ctrl+C` e rode normalmente:
-
-Windows (PowerShell):
-
-```powershell
-Remove-Item Env:SPRING_JPA_HIBERNATE_DDLAUTO -ErrorAction Ignore
 $env:SPRING_PROFILES_ACTIVE = "prd"
 .\gradlew.bat bootRun
 ```
@@ -170,7 +200,53 @@ Linux/macOS:
 SPRING_PROFILES_ACTIVE=prd sh ./gradlew bootRun
 ```
 
-As variáveis de ambiente têm prioridade sobre o `.env`. No deploy, o `.env` não é usado: configure as variáveis no próprio serviço da aplicação.
+Com o banco ainda vazio, o resultado esperado é o erro `Schema-validation: missing table`. Ele indica que **a conexão funcionou** e só faltam as tabelas.
+
+| Mensagem | O que fazer |
+|---|---|
+| `Schema-validation: missing table` | A conexão está certa. Siga para o passo 5 |
+| `Started Application` | A conexão está certa e as tabelas já existem. Pule o passo 5 |
+| `JDBC URL invalid port number: ${PGPORT}` | Faltam `PGHOST` ou `PGPORT` no `.env`, ou o arquivo não está na raiz do projeto |
+| `UnknownHostException` | O `PGHOST` está errado ou é o endereço interno |
+| `Connection refused` ou `timed out` | Confira o `PGPORT` e se o TCP Proxy está ativo |
+| `password authentication failed` | Confira `PGUSER` e `PGPASSWORD` |
+
+#### 5. Crie as tabelas (só na primeira vez)
+
+Nesse perfil a aplicação apenas valida as tabelas. Para criá-las, rode uma vez com `update`:
+
+Windows (PowerShell):
+
+```powershell
+$env:SPRING_JPA_HIBERNATE_DDLAUTO = "update"
+.\gradlew.bat bootRun
+```
+
+Linux/macOS:
+
+```bash
+SPRING_PROFILES_ACTIVE=prd SPRING_JPA_HIBERNATE_DDLAUTO=update sh ./gradlew bootRun
+```
+
+Quando aparecer `Started Application`, encerre com `Ctrl+C`. No Windows, remova também a variável:
+
+```powershell
+Remove-Item Env:SPRING_JPA_HIBERNATE_DDLAUTO
+```
+
+#### 6. Rode normalmente
+
+Repita o comando do passo 4. Agora deve aparecer `Started Application`, e os dados cadastrados ficam salvos no banco da Railway.
+
+Para voltar ao banco em memória, use o perfil `dev`. No Windows:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "dev"
+```
+
+#### No deploy
+
+O `.env` não é usado no deploy: configure as variáveis no próprio serviço da aplicação na Railway, com o endereço interno do banco. Variáveis de ambiente sempre têm prioridade sobre o `.env`.
 
 ## 💻 [Link do Figma](https://www.figma.com/file/0ZsjwjsYlYd3timxqMWlbj/SANTANDER---Projeto-Web%2FMobile?type=design&node-id=1421%3A432&mode=design&t=6dPQuerScEQH0zAn-1)
 
