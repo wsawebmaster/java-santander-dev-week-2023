@@ -8,6 +8,7 @@ import { useLoad } from './useLoad'
 
 interface Props {
   api: Api
+  canEdit: boolean
   /** Sem id, mostra a primeira conta cadastrada */
   id: number | null
   onNotice: (message: string) => void
@@ -20,7 +21,7 @@ function iconFor(description: string | null) {
 }
 
 // Simula a tela inicial do aplicativo, como no Figma do projeto
-export default function Account({ api, id, onNotice }: Props) {
+export default function Account({ api, canEdit, id, onNotice }: Props) {
   const load = useCallback(
     () => (id === null ? api.list().then((users) => users[0] ?? null) : api.find(id)),
     [api, id],
@@ -35,7 +36,9 @@ export default function Account({ api, id, onNotice }: Props) {
           <div className="card">
             {state.status === 'loading' && <p role="status">Carregando conta…</p>}
             {state.status === 'error' && <p role="alert" className="error">{state.error.message}</p>}
-            {state.status === 'ready' && <p>Nenhuma conta cadastrada. Clique em Administrar dados para criar a primeira.</p>}
+            {state.status === 'ready' && (
+              <p>Nenhuma conta cadastrada.{canEdit && ' Clique em Administrar dados para criar a primeira.'}</p>
+            )}
           </div>
         </Page>
       </div>

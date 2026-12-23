@@ -7,9 +7,15 @@ import UserForm from './UserForm'
 
 type View = { name: 'account' | 'admin' | 'new' } | { name: 'edit'; user: User }
 
+interface Props {
+  api: Api
+  canEdit: boolean
+  onLogout: () => void
+}
+
 const MESSAGE_TIME = 6000
 
-export default function Dashboard({ api, onLogout }: { api: Api; onLogout: () => void }) {
+export default function Dashboard({ api, canEdit, onLogout }: Props) {
   const [view, setView] = useState<View>({ name: 'account' })
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [message, setMessage] = useState('')
@@ -26,6 +32,11 @@ export default function Dashboard({ api, onLogout }: { api: Api; onLogout: () =>
     window.scrollTo(0, 0)
   }
 
+  function showAccount(id: number, notice = '') {
+    setSelectedId(id)
+    go({ name: 'account' }, notice)
+  }
+
   return (
     <>
       <header>
@@ -33,19 +44,17 @@ export default function Dashboard({ api, onLogout }: { api: Api; onLogout: () =>
           <button type="button" onClick={onLogout}>Sair</button>
           <strong>Dev Week 2023</strong>
           {view.name === 'account'
-            ? <button type="button" onClick={() => go({ name: 'admin' })}>Administrar dados</button>
+            ? <button type="button" onClick={() => go({ name: 'admin' })}>{canEdit ? 'Administrar dados' : 'Escolher conta'}</button>
             : <button type="button" onClick={() => go({ name: 'account' })}>Voltar à conta</button>}
         </div>
       </header>
 
-      {view.name === 'account' && <Account api={api} id={selectedId} onNotice={setMessage} />}
+      {view.name === 'account' && <Account api={api} canEdit={canEdit} id={selectedId} onNotice={setMessage} />}
       {view.name === 'admin' && (
         <Admin
           api={api}
-          onSelect={(id) => {
-            setSelectedId(id)
-            go({ name: 'account' })
-          }}
+          canEdit={canEdit}
+          onSelect={showAccount}
           onCreate={() => go({ name: 'new' })}
           onEdit={(user) => go({ name: 'edit', user })}
           onDeleted={(user) => {
@@ -59,7 +68,8 @@ export default function Dashboard({ api, onLogout }: { api: Api; onLogout: () =>
         <UserForm
           api={api}
           user={view.name === 'edit' ? view.user : undefined}
-          onSaved={() => go({ name: 'admin' }, view.name === 'edit' ? 'Alterações salvas.' : 'Usuário cadastrado.')}
+          // Abre a conta que acabou de ser salva, para mostrar o resultado
+          onSaved={(user) => showAccount(user.id, view.name === 'edit' ? 'Alterações salvas.' : 'Usuário cadastrado.')}
           onCancel={() => go({ name: 'admin' })}
         />
       )}

@@ -13,6 +13,7 @@ const ana: User = {
 }
 
 let users: User[]
+let canEdit: boolean
 let calls: { method: string; path: string; body?: NewUser; headers: Record<string, string> }[]
 let fail: ((method: string) => Response | Error | undefined) | undefined
 
@@ -20,6 +21,7 @@ let fail: ((method: string) => Response | Error | undefined) | undefined
 beforeEach(() => {
   users = [structuredClone(ana)]
   calls = []
+  canEdit = true
   fail = undefined
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
     const method = init.method!
@@ -30,6 +32,7 @@ beforeEach(() => {
     if (failure instanceof Error) throw failure
     if (failure) return failure
     if (headers.Authorization !== `Basic ${btoa('dev:dev')}`) return new Response(null, { status: 401 })
+    if (path === '/me') return Response.json({ canEdit })
     const id = Number(path.split('/')[2])
     if (method === 'GET' && !id) return Response.json(users)
     if (method === 'POST') {
@@ -157,6 +160,21 @@ test('avisa quando não há contas', async () => {
   expect(await screen.findByText(/Nenhuma conta cadastrada/)).toBeInTheDocument()
 })
 
+test('o visitante escolhe a conta, mas não vê as opções de alterar', async () => {
+  canEdit = false
+  users.push({ ...structuredClone(ana), id: 5, name: 'Caio' })
+  await login()
+  expect(screen.queryByText('Administrar dados')).not.toBeInTheDocument()
+  click('Escolher conta')
+  await screen.findByRole('listitem', { name: 'Caio' })
+  for (const name of ['Cadastrar usuário', 'Editar', 'Excluir']) {
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  }
+  clickIn('Caio', 'Ver conta')
+
+  expect(await screen.findByRole('heading', { name: 'Olá, Caio' })).toBeInTheDocument()
+})
+
 test('busca por nome ou id', async () => {
   users.push({ ...structuredClone(ana), id: 5, name: 'Caio' })
   await openAdmin()
@@ -169,7 +187,7 @@ test('busca por nome ou id', async () => {
   expect(screen.getByText('Nenhum usuário encontrado.')).toBeInTheDocument()
 })
 
-test('cadastra um usuário e mostra na lista', async () => {
+test('cadastra um usuário e abre a conta dele', async () => {
   await openAdmin()
   click('Cadastrar usuário')
   type('Nome', ' Bia ')
@@ -181,7 +199,7 @@ test('cadastra um usuário e mostra na lista', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Adicionar' })[1])
   click('Salvar')
 
-  expect(await screen.findByRole('listitem', { name: 'Bia' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Olá, Bia' })).toBeInTheDocument()
   expect(screen.getByText('Usuário cadastrado.')).toBeInTheDocument()
   // Campos vazios viram null e itens em branco não são enviados
   expect(calls.find((call) => call.method === 'POST')!.body).toEqual({
@@ -212,7 +230,7 @@ test('edita sem perder os dados que não mudaram', async () => {
   type('Nome', 'Ana Maria')
   click('Salvar')
 
-  expect(await screen.findByRole('listitem', { name: 'Ana Maria' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Olá, Ana Maria' })).toBeInTheDocument()
   expect(calls.find((call) => call.method === 'PUT')!.body).toEqual({
     name: 'Ana Maria',
     account: { number: '0001-1', agency: '0001', balance: 1327.67, limit: 500 },
@@ -220,6 +238,17 @@ test('edita sem perder os dados que não mudaram', async () => {
     features: [{ icon: 'URL', description: 'Pix' }],
     news: [],
   })
+})
+
+test('depois de editar outra conta, mostra os dados novos dela', async () => {
+  users.push({ ...structuredClone(ana), id: 5, name: 'Caio' })
+  await openAdmin()
+  clickIn('Caio', 'Editar')
+  type('Saldo (R$)', '99')
+  click('Salvar')
+
+  expect(await screen.findByRole('heading', { name: 'Olá, Caio' })).toBeInTheDocument()
+  expect(screen.getByText(/^R\$\s99,00$/)).toBeInTheDocument()
 })
 
 test('só exclui depois da confirmação na janela', async () => {

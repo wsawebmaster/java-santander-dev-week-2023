@@ -34,7 +34,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "API_USER=tester",
-        "API_PASSWORD=senha-de-teste-123"
+        "API_PASSWORD=senha-de-teste-123",
+        "API_VIEWER_USER=visitante",
+        "API_VIEWER_PASSWORD=senha-de-visita-123"
 })
 class PrdSecurityTests {
 
@@ -63,7 +65,7 @@ class PrdSecurityTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/users", "/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/error", "/outra-pagina",
+    @ValueSource(strings = {"/users", "/users/1", "/me", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/error", "/outra-pagina",
             "/actuator", "/actuator/env", "/actuator/health/liveness"})
     void blocksRequestsWithoutLogin(String path) {
         assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -149,6 +151,36 @@ class PrdSecurityTests {
         }
         assertThat(before).contains("Protegida");
         assertThat(logged.getForObject("/users", String.class)).isEqualTo(before);
+    }
+
+    @Test
+    void visitorReadsWithoutChangingAnything() {
+        var editor = rest.withBasicAuth("tester", "senha-de-teste-123");
+        var id = editor.postForObject("/users", Map.of("name", "Visitada", "account", Map.of("number", "visitada-1"),
+                "card", Map.of("number", "visitada-1")), Map.class).get("id");
+        var visitor = rest.withBasicAuth("visitante", "senha-de-visita-123");
+        String before = visitor.getForObject("/users", String.class);
+        assertThat(before).contains("Visitada");
+        assertThat(visitor.getForEntity("/users/" + id, String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        for (var method : new HttpMethod[]{HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE}) {
+            for (var path : new String[]{"/users", "/users/" + id, "/users/" + id + "/"}) {
+                assertThat(visitor.exchange(path, method, new HttpEntity<>(user()), String.class).getStatusCode())
+                        .as(method + " " + path).isEqualTo(HttpStatus.FORBIDDEN);
+            }
+        }
+        for (var path : new String[]{"/v3/api-docs", "/swagger-ui/index.html", "/actuator", "/outra-pagina"}) {
+            assertThat(visitor.getForEntity(path, String.class).getStatusCode()).as(path).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(editor.getForObject("/users", String.class)).isEqualTo(before);
+    }
+
+    @Test
+    void tellsScreensWhoCanEdit() {
+        assertThat(rest.withBasicAuth("tester", "senha-de-teste-123").getForObject("/me", String.class))
+                .isEqualTo("{\"canEdit\":true}");
+        assertThat(rest.withBasicAuth("visitante", "senha-de-visita-123").getForObject("/me", String.class))
+                .isEqualTo("{\"canEdit\":false}");
     }
 
     private static Map<String, Object> user() {

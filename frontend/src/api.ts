@@ -23,6 +23,7 @@ export class ApiError extends Error {
 async function toError(response: Response) {
   const { status } = response
   if (status === 401) return new ApiError('Usuário ou senha incorretos.', status)
+  if (status === 403) return new ApiError('Este acesso é só para consulta.', status)
   if (status === 404) return new ApiError('Usuário não encontrado.', status)
   if (status >= 502 && status <= 504) return new ApiError(API_DOWN, status)
   const text = await response.text()
@@ -59,6 +60,7 @@ export function createApi(username: string, password: string) {
   }
 
   return {
+    me: async (): Promise<{ canEdit: boolean }> => (await request('/me')).json(),
     list: async (): Promise<User[]> => (await request('/users')).json(),
     find: async (id: number): Promise<User> => (await request(`/users/${id}`)).json(),
     create: async (user: NewUser): Promise<User> => (await request('/users', 'POST', user)).json(),
