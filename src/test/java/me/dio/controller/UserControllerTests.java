@@ -111,6 +111,13 @@ class UserControllerTests {
         assertThat(rest.getForEntity("/users/abc", String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void keepsStatusOfUnknownPathAndWrongMethod() {
+        assertThat(rest.getForEntity("/nao-existe", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(rest.postForEntity("/users/1", null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+    }
+
     private JsonNode find(long id) {
         return rest.getForObject("/users/" + id, JsonNode.class);
     }
