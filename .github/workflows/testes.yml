@@ -1,0 +1,45 @@
+name: Testes
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um novo envio para o mesmo PR cancela a execução anterior
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  testes:
+    name: Testes automatizados
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Mesma versão do Java definida no mise.toml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      # Os testes usam banco em memória: nenhuma senha é necessária
+      - name: Rodar os testes
+        run: bash ./gradlew test --console=plain
+
+      - name: Guardar o relatório se algum teste falhar
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-de-testes
+          path: build/reports/tests/test
+          if-no-files-found: ignore
+          retention-days: 7

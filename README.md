@@ -225,6 +225,8 @@ Linux/macOS:
 sh ./gradlew test
 ```
 
+Os mesmos testes rodam sozinhos no GitHub em cada pull request para a `main`. Espere o ✅ antes do merge. Se aparecer ❌, clique em **Details** para ver qual teste falhou.
+
 ## 🐘 Usar o banco da Railway (perfil `prd`)
 
 O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/). Antes, siga os passos 1 e 2 de [Rodar no computador](#-rodar-no-computador-perfil-dev), para ter o Java.
