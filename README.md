@@ -238,7 +238,7 @@ Os mesmos testes rodam sozinhos no GitHub em cada pull request para a `main`. Es
 
 O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/). Antes, siga os passos 1 e 2 de [Rodar no computador](#-rodar-no-computador-perfil-dev), para ter o Java.
 
-Os passos 1, 2, 3 e 5 são feitos só na primeira vez. No dia a dia, basta o passo 4.
+Os passos 1, 2 e 3 são feitos só na primeira vez. No dia a dia, basta o passo 4.
 
 ### 1. Ative o acesso público do banco (TCP Proxy)
 
@@ -311,50 +311,41 @@ Linux/macOS:
 SPRING_PROFILES_ACTIVE=prd sh ./gradlew bootRun
 ```
 
-Com o banco ainda vazio, o resultado esperado é o erro `Schema-validation: missing table`. Ele indica que **a conexão funcionou** e só faltam as tabelas.
+O resultado esperado é `Started Application`. Se o banco estiver vazio, as tabelas são criadas sozinhas nesse momento. Os dados cadastrados ficam salvos no banco da Railway, e os endereços são os mesmos da coluna **Local** em [Endereços](#-endereços-urls).
 
 | Mensagem | O que fazer |
 |---|---|
-| `Schema-validation: missing table` | A conexão está certa. Siga para o passo 5 |
-| `Started Application` | A conexão está certa e as tabelas já existem. Pule o passo 5 |
+| `Started Application` | Está tudo certo |
+| `Schema validation: missing table` ou `missing column` | A conexão está certa, mas as tabelas do banco não são as que o código espera. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | `JDBC URL invalid port number: ${PGPORT}` | Faltam `PGHOST` ou `PGPORT` no `.env`, ou o arquivo não está na raiz do projeto |
 | `Could not resolve placeholder 'API_USER'` ou `'API_PASSWORD'` | Falta o login da API no `.env` |
 | `UnknownHostException` | O `PGHOST` está errado ou é o endereço interno |
 | `Connection refused` ou `timed out` | Confira o `PGPORT` e se o TCP Proxy está ativo |
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD` |
 
-### 5. Crie as tabelas (só na primeira vez)
-
-Nesse perfil a aplicação apenas valida as tabelas. Para criá-las, rode uma vez com `update`:
-
-Windows (PowerShell):
-
-```powershell
-$env:SPRING_JPA_HIBERNATE_DDLAUTO = "update"
-.\gradlew.bat bootRun
-```
-
-Linux/macOS:
-
-```bash
-SPRING_PROFILES_ACTIVE=prd SPRING_JPA_HIBERNATE_DDLAUTO=update sh ./gradlew bootRun
-```
-
-Quando aparecer `Started Application`, encerre com `Ctrl+C`. No Windows, remova também a variável:
-
-```powershell
-Remove-Item Env:SPRING_JPA_HIBERNATE_DDLAUTO
-```
-
-### 6. Rode normalmente
-
-Repita o comando do passo 4. Agora deve aparecer `Started Application`, e os dados cadastrados ficam salvos no banco da Railway. Os endereços são os mesmos da coluna **Local** em [Endereços](#-endereços-urls).
-
 Para voltar ao banco em memória, use o perfil `dev`. No Windows:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "dev"
 ```
+
+## 🧱 Mudar as tabelas do banco (Flyway)
+
+As tabelas são criadas por scripts SQL, na pasta `src/main/resources/db/migration`. Ao iniciar, a aplicação usa o [Flyway](https://documentation.red-gate.com/flyway) para executar, em ordem, os scripts que o banco ainda não recebeu. Isso vale para o H2 e para o PostgreSQL.
+
+Para mudar uma tabela, por exemplo para guardar o e-mail do usuário:
+
+ 1. Crie um arquivo com o próximo número e dois sublinhados: `V2__adiciona_email.sql`.
+ 2. Escreva a mudança nele:
+
+    ```sql
+    alter table tb_user add column email varchar(255);
+    ```
+
+ 3. Faça a mesma mudança na classe Java (nesse exemplo, um campo `email` em `User`).
+ 4. Rode os [testes](#testes-automatizados) e abra o pull request. O deploy aplica o script no banco da Railway.
+
+> **Atenção:** nunca altere nem apague um script já publicado. Ele não roda de novo no banco que já o recebeu, e a aplicação pode deixar de iniciar. Para corrigir algo, crie um script novo.
 
 ## 🚀 Publicar na Railway (deploy)
 
@@ -363,9 +354,8 @@ Depois da configuração inicial, **cada merge na `main` publica a nova versão 
 ### Configuração inicial (só na primeira vez)
 
  1. No projeto da Railway, crie o banco: **New → Database → PostgreSQL**.
- 2. Crie as tabelas, seguindo [Usar o banco da Railway](#-usar-o-banco-da-railway-perfil-prd).
- 3. Adicione a aplicação: **New → GitHub Repo** e escolha este repositório.
- 4. No serviço da **aplicação** (não no do Postgres), abra a aba **Variables** e adicione:
+ 2. Adicione a aplicação: **New → GitHub Repo** e escolha este repositório.
+ 3. No serviço da **aplicação** (não no do Postgres), abra a aba **Variables** e adicione:
 
     ```text
     SPRING_PROFILES_ACTIVE=prd
@@ -380,15 +370,15 @@ Depois da configuração inicial, **cada merge na `main` publica a nova versão 
     ```
 
     Escolha o `API_USER` e a `API_PASSWORD`, que são o login da API. O resto, copie exatamente assim: a Railway troca cada `${{...}}` pelo valor real. Se o serviço do banco tiver outro nome, troque `Postgres` por ele.
- 5. Em **Settings → Networking**, clique em **Generate Domain** para criar o endereço público. Mantenha a rede privada (**Private Networking**) ativa, porque a aplicação a usa para acessar o banco.
- 6. Em **Settings → Deploy**, preencha o **Healthcheck Path** com `/actuator/health`.
- 7. Aplique as mudanças (**Deploy**).
+ 4. Em **Settings → Networking**, clique em **Generate Domain** para criar o endereço público. Mantenha a rede privada (**Private Networking**) ativa, porque a aplicação a usa para acessar o banco.
+ 5. Em **Settings → Deploy**, preencha o **Healthcheck Path** com `/actuator/health`.
+ 6. Aplique as mudanças (**Deploy**). As tabelas são criadas quando a aplicação inicia.
 
 O arquivo `.env` não é usado aqui: ele serve só para o seu computador.
 
 ### Troca de versão sem sair do ar
 
-A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova e só faz a troca quando ele responde que a aplicação e o banco estão funcionando. Se isso não acontecer dentro do tempo limite (5 minutos, por padrão), o deploy falha e a versão anterior continua no ar. Isso depende do **Healthcheck Path**, no passo 6 da configuração inicial.
+A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova e só faz a troca quando ele responde que a aplicação e o banco estão funcionando. Se isso não acontecer dentro do tempo limite (5 minutos, por padrão), o deploy falha e a versão anterior continua no ar. Isso depende do **Healthcheck Path**, no passo 5 da configuração inicial.
 
 ### Confira se funcionou
 
@@ -399,10 +389,10 @@ Se o deploy falhar, abra os logs dele e procure:
 
 | Mensagem | O que fazer |
 |---|---|
-| `The connection attempt failed` ou `timed out` | As variáveis apontam para um banco que não responde. Confira se estão como no passo 4 |
-| `Could not resolve placeholder 'API_PASSWORD'` | Faltam `API_USER` e `API_PASSWORD` nas variáveis, como no passo 4 |
-| `password authentication failed` | Confira `PGUSER` e `PGPASSWORD`, como no passo 4 |
-| `Schema-validation: missing table` | A conexão funcionou, mas faltam as tabelas. Volte ao passo 2 |
+| `The connection attempt failed` ou `timed out` | As variáveis apontam para um banco que não responde. Confira se estão como no passo 3 |
+| `Could not resolve placeholder 'API_PASSWORD'` | Faltam `API_USER` e `API_PASSWORD` nas variáveis, como no passo 3 |
+| `password authentication failed` | Confira `PGUSER` e `PGPASSWORD`, como no passo 3 |
+| `Schema validation: missing table` ou `missing column` | Falta um script para a mudança. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 
 ## ✨ Melhorias em relação ao projeto original
 
@@ -414,8 +404,9 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 38 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 40 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
+| **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
 | **Java** | Instalação manual | `mise install` instala a versão certa |
 | **Documentação** | Sem instruções para rodar o projeto | Passo a passo para rodar, testar e publicar |

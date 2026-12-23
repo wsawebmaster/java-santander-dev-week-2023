@@ -27,10 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("prd")
 @AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.datasource.url=jdbc:h2:mem:prd-security",
+        "spring.datasource.url=jdbc:h2:mem:prd-security;MODE=PostgreSQL",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
         "API_USER=tester",
         "API_PASSWORD=senha-de-teste-123"
 })
