@@ -35,9 +35,17 @@ class PrdSecurityTests {
     private TestRestTemplate rest;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error"})
+    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error",
+            "/actuator", "/actuator/env", "/actuator/health/liveness"})
     void blocksRequestsWithoutLogin(String path) {
         assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void showsOnlyHealthStatusWithoutLogin() {
+        var response = rest.getForEntity("/actuator/health", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("\"status\":\"UP\"").doesNotContain("components", "details", "db");
     }
 
     @Test

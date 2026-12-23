@@ -44,6 +44,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<String> handleUnexpectedException(Throwable unexpectedException) {
         // Erros do próprio Spring já trazem o código certo (ex.: 404 e 405)
         if (unexpectedException instanceof ErrorResponse errorResponse) {
+            if (errorResponse.getStatusCode().is5xxServerError()) {
+                logger.error("Server error reported by Spring.", unexpectedException);
+            }
             return new ResponseEntity<>(errorResponse.getBody().getTitle(), errorResponse.getHeaders(), errorResponse.getStatusCode());
         }
         var message = "Unexpected server error, see the logs.";
