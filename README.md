@@ -429,7 +429,7 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Operações** | Só cadastrar e consultar um usuário por vez | Também listar, alterar e excluir. Veja [Testar a API](#-testar-a-api) |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 49 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 51 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
