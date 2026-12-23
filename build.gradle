@@ -41,6 +41,13 @@ tasks.jar {
 	}
 }
 
+tasks.named('bootRun') {
+	// Sem perfil definido, usa o dev. Só vale no computador: a Railway não usa o bootRun
+	if (!System.getenv('SPRING_PROFILES_ACTIVE')) {
+		environment 'SPRING_PROFILES_ACTIVE', 'dev'
+	}
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 }
