@@ -88,11 +88,29 @@ Exemplo de corpo para o `POST /users`:
 
 ```json
 {
-  "name": "Teste",
-  "account": { "number": "0001-1", "agency": "0001", "balance": 100, "limit": 500 },
-  "card": { "number": "xxxx 1111", "limit": 1000 },
-  "features": [],
-  "news": []
+  "name": "Wagner",
+  "account": {
+    "number": "00000000-0",
+    "agency": "0000",
+    "balance": 1327.67,
+    "limit": 7000.00
+  },
+  "features": [
+    {
+      "icon": "URL",
+      "description": "Descrição da Feature"
+    }
+  ],
+  "card": {
+    "number": "xxxx xxxx xxxx 0000",
+    "limit": 5000.00
+  },
+  "news": [
+    {
+      "icon": "URL",
+      "description": "Descrição da Novidade"
+    }
+  ]
 }
 ```
 
@@ -165,36 +183,6 @@ Este projeto foi construído com um viés totalmente educacional para a DIO. Por
 ### [digitalinnovationone/santander-dev-week-2023-api](https://github.com/digitalinnovationone/santander-dev-week-2023-api)
 
 Lá incluímos todas os endpoints de CRUD, além de aplicar boas práticas (uso de DTOs e refinamento na documentação da OpenAPI). Sendo assim, caso queira um desafio/referência mais completa é só acessar 👊🤩
-
-http://localhost:8080/swagger-ui/index.html
-
-Conteúdo Json para realizar Cadastro
-
-    {
-      "name": "Wagner",
-      "account": {
-        "number": "00000000-0",
-        "agency": "0000",
-        "balance": 1327.67,
-        "limit": 7000.00
-      },
-      "features": [
-        {
-          "icon": "URL",
-          "description": "Descrição da Feature"
-        }
-      ],
-      "card": {
-        "number": "xxxx xxxx xxxx 0000",
-        "limit": 5000.00
-      },
-      "news": [
-        {
-          "icon": "URL",
-          "description": "Descrição da Novidade"
-        }
-      ]
-    }
 
 Banco de Dados Online PostgreSQL
 [Railway](https://railway.app/)
