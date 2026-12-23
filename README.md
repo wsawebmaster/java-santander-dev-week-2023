@@ -4,7 +4,7 @@
 
 ## 🚀 Principais Tecnologias
  - **Java 17**: Utilizaremos a versão LTS mais recente do Java para tirar vantagem das últimas inovações que essa linguagem robusta e amplamente utilizada oferece;
- - **Spring Boot 3**: Trabalharemos com a mais nova versão do Spring Boot, que maximiza a produtividade do desenvolvedor por meio de sua poderosa premissa de autoconfiguração;
+ - **Spring Boot 4**: Trabalharemos com a mais nova versão do Spring Boot, que maximiza a produtividade do desenvolvedor por meio de sua poderosa premissa de autoconfiguração;
  - **Spring Data JPA**: Exploraremos como essa ferramenta pode simplificar nossa camada de acesso aos dados, facilitando a integração com bancos de dados SQL;
  - **OpenAPI (Swagger)**: Vamos criar uma documentação de API eficaz e fácil de entender usando a OpenAPI (Swagger), perfeitamente alinhada com a alta produtividade que o Spring Boot oferece;
  - **Railway**: facilita o deploy e monitoramento de nossas soluções na nuvem, além de oferecer diversos bancos de dados como serviço e pipelines de CI/CD.
@@ -396,6 +396,21 @@ Se o deploy falhar, abra os logs dele e procure:
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD`, como no passo 4 |
 | `Schema-validation: missing table` | A conexão funcionou, mas faltam as tabelas. Volte ao passo 2 |
 
+## ✨ Melhorias em relação ao projeto original
+
+Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/falvojr/santander-dev-week-2023) e recebeu estas melhorias:
+
+| Área | Antes | Agora |
+|---|---|---|
+| **Segurança** | A API online era aberta a qualquer pessoa | Exige usuário e senha em todos os endereços, inclusive no Swagger. Veja [Login da API online](#-login-da-api-online) |
+| **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
+| **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
+| **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 31 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
+| **Java** | Instalação manual | `mise install` instala a versão certa |
+| **Documentação** | Sem instruções para rodar o projeto | Passo a passo para rodar, testar e publicar |
+
 ## 💻 [Link do Figma](https://www.figma.com/file/0ZsjwjsYlYd3timxqMWlbj/SANTANDER---Projeto-Web%2FMobile?type=design&node-id=1421%3A432&mode=design&t=6dPQuerScEQH0zAn-1)
 
 O Figma foi utilizado para a abstração do domínio desta API, sendo útil na análise e projeto da solução.
@@ -450,7 +465,15 @@ Lá incluímos todas os endpoints de CRUD, além de aplicar boas práticas (uso 
 
 ---
 ---
-## 📧 Contato
-[LinkedIn](https://www.linkedin.com/in/wsawebmaster/)
 
-wsawebmaster@yahoo.com.br
+## 👨🏻‍💻 Contato
+
+<p style="padding-top:5px">
+	<img src="https://avatars.githubusercontent.com/u/52001930?s=400&u=fb999c966c5c652a8357cbede4b1112e79cbfe18&v=4" alt="avatar" style="width:96px;height:96px;border-radius:50%;object-fit:cover;">
+
+<p>&nbsp;&nbsp; Wagner Andrade<br>
+    &nbsp;&nbsp;
+    <a href="https://github.com/wsawebmaster">GitHub</a> &nbsp;|&nbsp;
+    <a href="https://www.linkedin.com/in/wsawebmaster">LinkedIn</a> &nbsp;|&nbsp;
+<a href="mailto:wsawebmaster@yahoo.com.br">Email</a> &nbsp;|&nbsp;
+</p>

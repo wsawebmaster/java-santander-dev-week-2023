@@ -20,14 +20,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> handleBusinessException(IllegalArgumentException businessException) {
-        return new ResponseEntity<>(businessException.getMessage(), HttpStatus.UNPROCESSABLE_ENTITY);
+        return new ResponseEntity<>(businessException.getMessage(), HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     // Ex.: texto longo demais ou número repetido em dois cadastros simultâneos
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<String> handleDataIntegrityException(DataIntegrityViolationException dataException) {
         logger.warn("Data rejected by the database.", dataException);
-        return new ResponseEntity<>("Invalid or repeated data.", HttpStatus.UNPROCESSABLE_ENTITY);
+        return new ResponseEntity<>("Invalid or repeated data.", HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
