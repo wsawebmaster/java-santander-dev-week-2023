@@ -4,3 +4,20 @@ spring:
     mapper:
       # Mantém o id em primeiro lugar nas respostas
       sort-properties-alphabetically: false
+
+# A Railway consulta /actuator/health antes de trocar a versão no ar
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # O endereço é público: informa só se está no ar, sem detalhes
+      show-details: never
+      show-components: never
+      probes:
+        enabled: false
+      # Reaproveita a resposta, para que muitos acessos não sobrecarreguem o banco
+      cache:
+        time-to-live: 10s

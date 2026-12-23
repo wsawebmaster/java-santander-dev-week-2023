@@ -19,7 +19,7 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
 | **Desenvolver e testar à vontade** | No meu computador, perfil `dev` | H2, em memória (os dados somem ao encerrar) | [Rodar no computador](#-rodar-no-computador-perfil-dev) |
 | **Usar o banco da Railway no meu computador** | No meu computador, perfil `prd` | PostgreSQL da Railway | [Usar o banco da Railway](#-usar-o-banco-da-railway-perfil-prd) |
 
-> **Atenção:** a API online exige usuário e senha em todos os endereços. O perfil `prd` pode usar o **mesmo banco** da API online: nesse caso, o que for cadastrado em um aparece no outro.
+> **Atenção:** a API online exige usuário e senha. O perfil `prd` pode usar o **mesmo banco** da API online: nesse caso, o que for cadastrado em um aparece no outro.
 
 ## 🌐 Endereços (URLs)
 
@@ -30,6 +30,7 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
 | **Cadastrar usuário** (`POST`) | `http://localhost:8080/users` | `https://sdw2023-api-prd.up.railway.app/users` |
 | **Consultar usuário** (`GET`) | http://localhost:8080/users/1 | https://sdw2023-api-prd.up.railway.app/users/1 |
 | **Documentação em JSON** | http://localhost:8080/v3/api-docs | https://sdw2023-api-prd.up.railway.app/v3/api-docs |
+| **Verificação de saúde** (sem login) | http://localhost:8080/actuator/health | https://sdw2023-api-prd.up.railway.app/actuator/health |
 | **Console do banco H2** | http://localhost:8080/h2-console (só no perfil `dev`) | Não existe |
 
  - Os endereços locais só abrem **enquanto a aplicação está rodando** no seu computador.
@@ -41,7 +42,9 @@ Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `
 
 ## 🔒 Login da API online
 
-A API online e o perfil `prd` pedem usuário e senha em **todos** os endereços, inclusive no Swagger. O perfil `dev` não pede login.
+A API online e o perfil `prd` pedem usuário e senha em todos os endereços, inclusive no Swagger. O perfil `dev` não pede login.
+
+A única exceção é a verificação de saúde (`/actuator/health`), que só informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
 
  - O usuário e a senha ficam nas variáveis `API_USER` e `API_PASSWORD`: no arquivo `.env` (computador) e na aba **Variables** da aplicação (Railway).
  - A senha precisa ter pelo menos 12 caracteres. Sem essas variáveis, a aplicação não sobe.
@@ -382,6 +385,10 @@ Depois da configuração inicial, **cada merge na `main` publica a nova versão 
 
 O arquivo `.env` não é usado aqui: ele serve só para o seu computador.
 
+### Troca de versão sem sair do ar
+
+A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova e só faz a troca quando ele responde que a aplicação e o banco estão funcionando. Se isso não acontecer em 2 minutos, o deploy falha e a versão anterior continua no ar. Essa configuração está no arquivo `railway.json`.
+
 ### Confira se funcionou
 
  1. No serviço da aplicação, abra **Deployments**. O último deve estar como `SUCCESS` ou **Active**.
@@ -402,11 +409,12 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 
 | Área | Antes | Agora |
 |---|---|---|
-| **Segurança** | A API online era aberta a qualquer pessoa | Exige usuário e senha em todos os endereços, inclusive no Swagger. Veja [Login da API online](#-login-da-api-online) |
+| **Segurança** | A API online era aberta a qualquer pessoa | Exige usuário e senha, inclusive no Swagger. Veja [Login da API online](#-login-da-api-online) |
 | **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 31 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 38 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
 | **Java** | Instalação manual | `mise install` instala a versão certa |
 | **Documentação** | Sem instruções para rodar o projeto | Passo a passo para rodar, testar e publicar |

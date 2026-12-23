@@ -4,9 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -15,6 +19,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,10 +39,50 @@ class PrdSecurityTests {
     @Autowired
     private TestRestTemplate rest;
 
+    @Autowired
+    private AtomicInteger healthChecks;
+
+    // Conta quantas vezes a saúde é realmente verificada
+    @TestConfiguration
+    static class HealthCounter {
+
+        @Bean
+        AtomicInteger healthChecks() {
+            return new AtomicInteger();
+        }
+
+        @Bean
+        HealthIndicator countingHealthIndicator(AtomicInteger healthChecks) {
+            return () -> {
+                healthChecks.incrementAndGet();
+                return Health.up().build();
+            };
+        }
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error"})
+    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error",
+            "/actuator", "/actuator/env", "/actuator/health/liveness"})
     void blocksRequestsWithoutLogin(String path) {
         assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void showsOnlyHealthStatusWithoutLogin() {
+        var response = rest.getForEntity("/actuator/health", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo("{\"status\":\"UP\"}");
+    }
+
+    @Test
+    void reusesHealthResponse() {
+        rest.getForEntity("/actuator/health", String.class);
+        int checks = healthChecks.get();
+        for (int i = 0; i < 5; i++) {
+            rest.getForEntity("/actuator/health", String.class);
+        }
+        assertThat(checks).isPositive();
+        assertThat(healthChecks.get()).isEqualTo(checks);
     }
 
     @Test
