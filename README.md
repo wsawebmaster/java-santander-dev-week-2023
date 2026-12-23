@@ -381,13 +381,14 @@ Depois da configuração inicial, **cada merge na `main` publica a nova versão 
 
     Escolha o `API_USER` e a `API_PASSWORD`, que são o login da API. O resto, copie exatamente assim: a Railway troca cada `${{...}}` pelo valor real. Se o serviço do banco tiver outro nome, troque `Postgres` por ele.
  5. Em **Settings → Networking**, clique em **Generate Domain** para criar o endereço público. Mantenha a rede privada (**Private Networking**) ativa, porque a aplicação a usa para acessar o banco.
- 6. Aplique as mudanças (**Deploy**).
+ 6. Em **Settings → Deploy**, preencha o **Healthcheck Path** com `/actuator/health`.
+ 7. Aplique as mudanças (**Deploy**).
 
 O arquivo `.env` não é usado aqui: ele serve só para o seu computador.
 
 ### Troca de versão sem sair do ar
 
-A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova e só faz a troca quando ele responde que a aplicação e o banco estão funcionando. Se isso não acontecer em 2 minutos, o deploy falha e a versão anterior continua no ar. Essa configuração está no arquivo `railway.json`.
+A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova e só faz a troca quando ele responde que a aplicação e o banco estão funcionando. Se isso não acontecer dentro do tempo limite (5 minutos, por padrão), o deploy falha e a versão anterior continua no ar. Isso depende do **Healthcheck Path**, no passo 6 da configuração inicial.
 
 ### Confira se funcionou
 
