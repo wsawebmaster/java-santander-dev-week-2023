@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
@@ -111,6 +112,18 @@ class PrdSecurityTests {
         assertThat(logged.getForEntity("/users/999", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(logged.getForEntity("/", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(logged.postForEntity("/users", user(), String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    // Sem o WWW-Authenticate, o navegador não abre a janela dele e a tela de login mostra o erro
+    @Test
+    void doesNotAskBrowserForLoginWhenFrontendCalls() {
+        var headers = new HttpHeaders();
+        headers.set("X-Requested-With", "XMLHttpRequest");
+
+        var response = rest.exchange("/users", HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).isNull();
     }
 
     @Test

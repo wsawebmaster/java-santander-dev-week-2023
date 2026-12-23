@@ -35,11 +35,15 @@ class UserControllerTests {
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
 
-    @Autowired
     private TestRestTemplate rest;
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    void login(TestRestTemplate template) {
+        rest = template.withBasicAuth("dev", "dev");
+    }
 
     @Test
     void createsAndFindsUser() {

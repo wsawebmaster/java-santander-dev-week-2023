@@ -7,6 +7,7 @@
  - **Spring Boot 4**: Trabalharemos com a mais nova versão do Spring Boot, que maximiza a produtividade do desenvolvedor por meio de sua poderosa premissa de autoconfiguração;
  - **Spring Data JPA**: Exploraremos como essa ferramenta pode simplificar nossa camada de acesso aos dados, facilitando a integração com bancos de dados SQL;
  - **OpenAPI (Swagger)**: Vamos criar uma documentação de API eficaz e fácil de entender usando a OpenAPI (Swagger), perfeitamente alinhada com a alta produtividade que o Spring Boot oferece;
+ - **React + Vite + TypeScript**: telas que consomem a API, na pasta `frontend`;
  - **Railway**: facilita o deploy e monitoramento de nossas soluções na nuvem, além de oferecer diversos bancos de dados como serviço e pipelines de CI/CD.
 
 ## 🧭 Comece por aqui
@@ -31,6 +32,7 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
 | **Consultar usuário** (`GET`) | http://localhost:8080/users/1 | https://sdw2023-api-prd.up.railway.app/users/1 |
 | **Documentação em JSON** | http://localhost:8080/v3/api-docs | https://sdw2023-api-prd.up.railway.app/v3/api-docs |
 | **Verificação de saúde** (sem login) | http://localhost:8080/actuator/health | https://sdw2023-api-prd.up.railway.app/actuator/health |
+| **Frontend** (telas) | http://localhost:5173 (veja [Rodar o frontend](#-rodar-o-frontend-react)) | Ainda não publicado |
 | **Console do banco H2** | http://localhost:8080/h2-console (só no perfil `dev`) | Não existe |
 
  - Os endereços locais só abrem **enquanto a aplicação está rodando** no seu computador.
@@ -42,9 +44,11 @@ Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `
 
 ## 🔒 Login da API online
 
-A API online e o perfil `prd` pedem usuário e senha em todos os endereços, inclusive no Swagger. O perfil `dev` não pede login.
+A API online e o perfil `prd` pedem usuário e senha em todos os endereços, inclusive no Swagger.
 
-A única exceção é a verificação de saúde (`/actuator/health`), que só informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
+No computador, o perfil `dev` pede login só em `/users`: use o usuário `dev` e a senha `dev`. Eles não funcionam na API online.
+
+Na API online, a única exceção é a verificação de saúde (`/actuator/health`), que só informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
 
  - O usuário e a senha ficam nas variáveis `API_USER` e `API_PASSWORD`: no arquivo `.env` (computador) e na aba **Variables** da aplicação (Railway).
  - A senha precisa ter pelo menos 12 caracteres. Sem essas variáveis, a aplicação não sobe.
@@ -62,7 +66,7 @@ O passo a passo é o mesmo no local e no online. Só muda o endereço.
  1. Abra o Swagger, [local](http://localhost:8080/swagger-ui.html) ou [online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html).
  2. Clique em **`POST /users`** e depois em **Try it out**.
  3. Apague o texto que está na caixa e cole o [exemplo de cadastro](#exemplo-de-cadastro).
- 4. Clique em **Execute**.
+ 4. Clique em **Execute**. Se o navegador pedir login, no local use o usuário `dev` e a senha `dev`; no online, os da [API](#-login-da-api-online).
  5. Em **Server response**, deve aparecer o código `201`. Anote o `id` do usuário, que é o primeiro da resposta.
 
 **Consulte o usuário:**
@@ -86,8 +90,8 @@ O passo a passo é o mesmo no local e no online. Só muda o endereço.
 Escolha **um** dos endereços:
 
 ```powershell
-# Local, perfil dev (sem login)
-$api = "http://localhost:8080"; $login = @{}
+# Local, perfil dev (usuário dev, senha dev)
+$api = "http://localhost:8080"; $login = @{ Authentication = "Basic"; Credential = Get-Credential dev; AllowUnencryptedAuthentication = $true }
 
 # Online (pede o usuário e a senha da API)
 $api = "https://sdw2023-api-prd.up.railway.app"; $login = @{ Authentication = "Basic"; Credential = Get-Credential }
@@ -178,37 +182,34 @@ Use este modo para desenvolver. Ele não precisa de banco instalado nem do arqui
 
 ### 1. Instale o Java 17
 
-Com o [mise](https://mise.jdx.dev) instalado e ativado no terminal, rode na raiz do projeto:
+No Windows, instale o [mise](https://mise.jdx.dev), que baixa a versão certa do Java:
 
 ```shell
-mise install
+winget install jdx.mise
 ```
 
-A versão do Java está definida no arquivo `mise.toml`. O Gradle não precisa ser instalado, pois o projeto já inclui o Gradle Wrapper.
+Depois, **feche o terminal e o VS Code e abra de novo**. Isso só é necessário na primeira vez.
 
-### 2. Confira o Java
+No Linux/macOS, instale o mise pelo site dele e rode `mise install` na raiz do projeto.
 
-Abra um terminal na raiz do projeto (no Windows, use o PowerShell 7) e rode:
+### 2. Abra um terminal na raiz do projeto
 
-```shell
-java -version
-```
+A raiz é a pasta `santander-dev-week-2023`, onde está o arquivo `rodar-api.cmd`. Não é a pasta `frontend`.
 
-Deve aparecer a versão `17`. Se o Java não for encontrado, veja [Problemas comuns](#problemas-comuns).
+### 3. Suba a API
 
-### 3. Suba a aplicação
-
-Windows (PowerShell):
+Windows (PowerShell ou `cmd`):
 
 ```powershell
-$env:SPRING_PROFILES_ACTIVE = "dev"
-.\gradlew.bat bootRun
+.\rodar-api.cmd
 ```
+
+Esse comando encontra o Java, escolhe o perfil `dev` e sobe a API. Também dá para abrir com dois cliques no arquivo.
 
 Linux/macOS:
 
 ```bash
-SPRING_PROFILES_ACTIVE=dev sh ./gradlew bootRun
+mise exec -- sh ./gradlew bootRun
 ```
 
 ### 4. Espere a mensagem `Started Application`
@@ -229,37 +230,66 @@ Use `Ctrl+C` no terminal. Se aparecer `BUILD FAILED` nesse momento, pode ignorar
 
 | Mensagem | O que fazer |
 |---|---|
-| `JAVA_HOME is not set` ou `java` não é reconhecido | O terminal foi aberto antes da instalação do mise, ou o mise não está ativado nele. Feche todas as janelas do editor (VS Code, por exemplo) e abra de novo. No Windows, também dá para corrigir só o terminal atual com os comandos abaixo |
-| `gradlew.bat` não é reconhecido | Entre na raiz do projeto e use `.\` antes do nome |
-| `Port 8080 was already in use` | A porta já está em uso, talvez por outra cópia da aplicação. Encerre-a com `Ctrl+C` no terminal dela |
-| `Failed to configure a DataSource` | Defina o perfil `dev` no mesmo terminal em que vai rodar o `bootRun` |
-
-Para atualizar o terminal atual no Windows (PowerShell 7, com o mise ativado no `$PROFILE`):
-
-```powershell
-$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
-. $PROFILE
-```
+| `rodar-api.cmd` não é reconhecido | O terminal está em outra pasta, como a `frontend`. Vá para a raiz do projeto e use `.\` antes do nome |
+| `A porta 8080 ja esta em uso` | A API provavelmente já está rodando em outro terminal. Abra o [Swagger](http://localhost:8080/swagger-ui.html) para conferir |
+| `Nao encontrei o Java` | Siga o passo 1 e abra um terminal novo |
+| A API não aceita o usuário `dev` e a senha `dev` | Ela subiu no perfil `prd`. Encerre-a com `Ctrl+C` e use `.\rodar-api.cmd` |
+| `JAVA_HOME is not set` ou `java` não é reconhecido | Use `.\rodar-api.cmd`, que encontra o Java sozinho. Nos outros comandos, comece com `mise exec --`, como nos exemplos deste README |
+| `mise` não é reconhecido | O terminal foi aberto antes da instalação do mise. Feche o terminal e o VS Code e abra de novo |
 
 ### Testes automatizados
 
 Windows (PowerShell):
 
 ```powershell
-.\gradlew.bat test
+mise exec -- .\gradlew.bat test
 ```
 
 Linux/macOS:
 
 ```bash
-sh ./gradlew test
+mise exec -- sh ./gradlew test
 ```
+
+Para testar o frontend, rode `npm test` dentro da pasta `frontend`.
 
 Os mesmos testes rodam sozinhos no GitHub em cada pull request para a `main`. Espere o ✅ antes do merge. Se aparecer ❌, clique em **Details** para ver qual teste falhou.
 
+## 🎨 Rodar o frontend (React)
+
+O frontend fica na pasta `frontend`. Depois do login, um menu permite listar, buscar, cadastrar, editar e excluir usuários. Ele precisa do [Node.js](https://nodejs.org) 22.12 ou mais novo.
+
+ 1. Em um terminal na raiz do projeto, suba a API e deixe esse terminal aberto:
+
+    ```powershell
+    .\rodar-api.cmd
+    ```
+
+    Espere a mensagem `Started Application`. No Linux/macOS, ou se der erro, veja [Rodar no computador](#-rodar-no-computador-perfil-dev).
+ 2. Abra **outro** terminal na raiz do projeto e rode:
+
+    ```shell
+    cd frontend
+    npm install
+    npm run dev
+    ```
+
+ 3. Abra http://localhost:5173 no navegador.
+ 4. Entre com o usuário `dev` e a senha `dev`.
+ 5. Escolha **Cadastrar usuário**. A lista começa vazia, porque o banco do perfil `dev` fica na memória e se perde ao encerrar a API.
+
+Para editar ou excluir, abra o usuário pela lista ou pela busca. O login fica só na memória da página: ao recarregar, é preciso entrar de novo.
+
+O `npm install` só é necessário na primeira vez e quando o `package.json` mudar. Para encerrar, use `Ctrl+C` em cada terminal.
+
+| Mensagem | O que fazer |
+|---|---|
+| `Não foi possível falar com a API` | A API não está rodando na porta `8080`. Volte ao passo 1 |
+| `Usuário ou senha incorretos` | No computador, são `dev` e `dev`. Se não funcionar, a API está no perfil `prd`: encerre-a com `Ctrl+C` e use `.\rodar-api.cmd` |
+
 ## 🐘 Usar o banco da Railway (perfil `prd`)
 
-O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/). Antes, siga os passos 1 e 2 de [Rodar no computador](#-rodar-no-computador-perfil-dev), para ter o Java.
+O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/). Antes, siga o passo 1 de [Rodar no computador](#-rodar-no-computador-perfil-dev), para ter o Java.
 
 Os passos 1, 2 e 3 são feitos só na primeira vez. No dia a dia, basta o passo 4.
 
@@ -325,13 +355,13 @@ Windows (PowerShell):
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "prd"
-.\gradlew.bat bootRun
+mise exec -- .\gradlew.bat bootRun
 ```
 
 Linux/macOS:
 
 ```bash
-SPRING_PROFILES_ACTIVE=prd sh ./gradlew bootRun
+SPRING_PROFILES_ACTIVE=prd mise exec -- sh ./gradlew bootRun
 ```
 
 O resultado esperado é `Started Application`. Se o banco estiver vazio, as tabelas são criadas sozinhas nesse momento. Os dados cadastrados ficam salvos no banco da Railway, e os endereços são os mesmos da coluna **Local** em [Endereços](#-endereços-urls).
@@ -427,13 +457,14 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Segurança** | A API online era aberta a qualquer pessoa | Exige usuário e senha, inclusive no Swagger. Veja [Login da API online](#-login-da-api-online) |
 | **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
 | **Operações** | Só cadastrar e consultar um usuário por vez | Também listar, alterar e excluir. Veja [Testar a API](#-testar-a-api) |
+| **Telas** | Só a API, sem telas | Frontend em React com login e todas as operações. Veja [Rodar o frontend](#-rodar-o-frontend-react) |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 52 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 54 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
-| **Java** | Instalação manual | `mise install` instala a versão certa |
+| **Rodar no computador** | Java instalado à mão e perfil definido a cada vez | `.\rodar-api.cmd` encontra o Java, instala se faltar e sobe a API |
 | **Documentação** | Sem instruções para rodar o projeto | Passo a passo para rodar, testar e publicar |
 
 ## 💻 [Link do Figma](https://www.figma.com/file/0ZsjwjsYlYd3timxqMWlbj/SANTANDER---Projeto-Web%2FMobile?type=design&node-id=1421%3A432&mode=design&t=6dPQuerScEQH0zAn-1)
