@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# Um novo envio para o mesmo PR cancela a execução anterior. Na main, cada commit tem a sua
+# Um novo envio para o mesmo PR cancela a execução anterior. Na main, cada envio tem a sua
 concurrency:
   group: testes-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true

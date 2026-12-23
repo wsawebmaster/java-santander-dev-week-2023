@@ -1,24 +1,26 @@
 package me.dio.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("dev")
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class UserControllerTests {
 
@@ -33,6 +35,11 @@ class UserControllerTests {
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(find(created.getBody().get("id").asLong()).get("name").asText()).isEqualTo("Ana");
+    }
+
+    @Test
+    void returnsIdFirst() {
+        assertThat(create(user("Ana", unique(), unique()), String.class).getBody()).startsWith("{\"id\":");
     }
 
     @Test
@@ -63,7 +70,7 @@ class UserControllerTests {
 
         var response = create(user("Bia", account, unique()), String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(response.getBody()).isEqualTo("This Account number already exists.");
     }
 
@@ -74,7 +81,7 @@ class UserControllerTests {
 
         var response = create(user("Bia", unique(), card), String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(response.getBody()).isEqualTo("This Card number already exists.");
     }
 
@@ -90,7 +97,7 @@ class UserControllerTests {
     void rejectsMissingData(String body) {
         var response = create(body, String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(response.getBody()).endsWith("is required.");
     }
 
@@ -98,7 +105,7 @@ class UserControllerTests {
     void rejectsValueThatDoesNotFitInDatabase() {
         var response = create(user("N".repeat(300), unique(), unique()), String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @Test
@@ -109,6 +116,13 @@ class UserControllerTests {
     @Test
     void rejectsInvalidId() {
         assertThat(rest.getForEntity("/users/abc", String.class).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void keepsStatusOfUnknownPathAndWrongMethod() {
+        assertThat(rest.getForEntity("/nao-existe", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(rest.postForEntity("/users/1", null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     private JsonNode find(long id) {

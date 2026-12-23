@@ -1,0 +1,6 @@
+# Vale para todos os perfis
+spring:
+  jackson:
+    mapper:
+      # Mantém o id em primeiro lugar nas respostas
+      sort-properties-alphabetically: false
