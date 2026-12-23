@@ -32,23 +32,23 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
 | **Consultar usuário** (`GET`) | http://localhost:8080/users/1 | https://sdw2023-api-prd.up.railway.app/users/1 |
 | **Documentação em JSON** | http://localhost:8080/v3/api-docs | https://sdw2023-api-prd.up.railway.app/v3/api-docs |
 | **Verificação de saúde** (sem login) | http://localhost:8080/actuator/health | https://sdw2023-api-prd.up.railway.app/actuator/health |
-| **Frontend** (telas) | http://localhost:5173 (veja [Rodar o frontend](#-rodar-o-frontend-react)) | Ainda não publicado |
+| **Frontend** (telas) | http://localhost:5173 (veja [Rodar o frontend](#-rodar-o-frontend-react)) | https://sdw2023-api-prd.up.railway.app |
 | **Console do banco H2** | http://localhost:8080/h2-console (só no perfil `dev`) | Não existe |
 
  - Os endereços locais só abrem **enquanto a aplicação está rodando** no seu computador.
  - No `GET`, troque o `1` do final pelo `id` do usuário.
  - O `POST` não funciona digitando o endereço no navegador: use o Swagger ou o terminal.
- - Abrir só o endereço base mostra um erro. É esperado, porque a API não tem página inicial.
+ - No online, o endereço base abre o frontend. No computador, ele fica em outra porta, a `5173`.
 
 Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `sdw2023` e a senha em branco.
 
 ## 🔒 Login da API online
 
-A API online e o perfil `prd` pedem usuário e senha em todos os endereços, inclusive no Swagger.
+A API online e o perfil `prd` pedem usuário e senha em todos os endereços com dados, inclusive no Swagger. O frontend online usa esse mesmo login.
 
 No computador, o perfil `dev` pede login só em `/users`: use o usuário `dev` e a senha `dev`. Eles não funcionam na API online.
 
-Na API online, a única exceção é a verificação de saúde (`/actuator/health`), que só informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
+Na API online, só abrem sem login a tela de entrada do frontend e a verificação de saúde (`/actuator/health`), que informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
 
  - O usuário e a senha ficam nas variáveis `API_USER` e `API_PASSWORD`: no arquivo `.env` (computador) e na aba **Variables** da aplicação (Railway).
  - A senha precisa ter pelo menos 12 caracteres. Sem essas variáveis, a aplicação não sobe.
@@ -257,7 +257,7 @@ Os mesmos testes rodam sozinhos no GitHub em cada pull request para a `main`. Es
 
 ## 🎨 Rodar o frontend (React)
 
-O frontend fica na pasta `frontend`. Depois do login, um menu permite listar, buscar, cadastrar, editar e excluir usuários. Ele precisa do [Node.js](https://nodejs.org) 22.12 ou mais novo.
+O frontend fica na pasta `frontend`. Depois do login, ele simula a tela de uma conta bancária. O link **Administrar dados**, no canto superior direito, permite escolher qual conta aparece e também buscar, cadastrar, editar e excluir usuários. Ele precisa do [Node.js](https://nodejs.org) 22.12 ou mais novo.
 
  1. Em um terminal na raiz do projeto, suba a API e deixe esse terminal aberto:
 
@@ -279,6 +279,8 @@ O frontend fica na pasta `frontend`. Depois do login, um menu permite listar, bu
  5. Escolha **Cadastrar usuário**. A lista começa vazia, porque o banco do perfil `dev` fica na memória e se perde ao encerrar a API.
 
 Para editar ou excluir, abra o usuário pela lista ou pela busca. O login fica só na memória da página: ao recarregar, é preciso entrar de novo.
+
+O deploy publica as telas junto com a API, em https://sdw2023-api-prd.up.railway.app. Online, entre com o [login da API](#-login-da-api-online).
 
 O `npm install` só é necessário na primeira vez e quando o `package.json` mudar. Para encerrar, use `Ctrl+C` em cada terminal.
 
@@ -437,7 +439,7 @@ A cada deploy, a Railway consulta o endereço `/actuator/health` da versão nova
 ### Confira se funcionou
 
  1. No serviço da aplicação, abra **Deployments**. O último deve estar como `SUCCESS` ou **Active**.
- 2. Abra o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html).
+ 2. Abra o [frontend](https://sdw2023-api-prd.up.railway.app) ou o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html).
 
 Se o deploy falhar, abra os logs dele e procure:
 
@@ -460,7 +462,7 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Telas** | Só a API, sem telas | Frontend em React com login e todas as operações. Veja [Rodar o frontend](#-rodar-o-frontend-react) |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 54 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 57 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |

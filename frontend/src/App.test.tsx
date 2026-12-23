@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import type { NewUser, User } from './types'
@@ -30,7 +30,7 @@ beforeEach(() => {
     if (failure instanceof Error) throw failure
     if (failure) return failure
     if (headers.Authorization !== `Basic ${btoa('dev:dev')}`) return new Response(null, { status: 401 })
-    const id = Number(path.split('/')[3])
+    const id = Number(path.split('/')[2])
     if (method === 'GET' && !id) return Response.json(users)
     if (method === 'POST') {
       const created = { ...body!, id: 2 } as User
@@ -60,21 +60,23 @@ function submitLogin(password = 'dev') {
 
 async function login() {
   submitLogin()
-  await screen.findByRole('heading', { name: 'Olá, dev' })
+  await screen.findByRole('heading', { name: /^Olá/ })
 }
 
-async function openAna() {
+async function openAdmin() {
   await login()
-  click(/Listar usuários/)
-  fireEvent.click(await screen.findByRole('button', { name: 'Ana' }))
-  await screen.findByRole('heading', { name: 'Ana' })
+  click('Administrar dados')
+  await waitFor(() => expect(screen.queryByText('Carregando usuários…')).not.toBeInTheDocument())
 }
+
+const inUser = (name: string) => within(screen.getByRole('listitem', { name }))
+const clickIn = (user: string, name: string) => fireEvent.click(inUser(user).getByRole('button', { name }))
 
 test('pede login antes de mostrar qualquer coisa', () => {
   render(<App />)
 
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
-  expect(screen.queryByText(/Listar usuários/)).not.toBeInTheDocument()
+  expect(screen.queryByText('Administrar dados')).not.toBeInTheDocument()
   expect(calls).toHaveLength(0)
 })
 
@@ -106,35 +108,70 @@ test('não guarda o login no navegador e volta para a tela de login ao sair', as
   expect(screen.getByLabelText('Senha')).toHaveValue('')
 })
 
-test('lista os usuários', async () => {
+test('depois do login, mostra a primeira conta cadastrada', async () => {
   await login()
-  click(/Listar usuários/)
 
-  const row = (await screen.findByRole('rowheader', { name: 'Ana' })).closest('tr')!
-  expect(within(row).getByText('0001-1')).toBeInTheDocument()
-  expect(within(row).getByText(/R\$\s1\.327,67/)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
+  expect(screen.getByText(/Ag 0001\s+Cc 0001-1/)).toBeInTheDocument()
+  expect(screen.getByText(/^R\$\s1\.327,67$/)).toBeInTheDocument()
+  expect(screen.getByText(/Saldo \+ Limite: R\$\s1\.827,67/)).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Cartão xxxx 1111' })).toBeInTheDocument()
+  click('Pix')
+  expect(screen.getByRole('status')).toHaveTextContent('Pix: apenas ilustrativo')
 })
 
-test('avisa quando não há usuários', async () => {
+test('troca os dados da tela pela conta escolhida', async () => {
+  users.push({ ...structuredClone(ana), id: 5, name: 'Caio', account: { ...ana.account, number: '0005-5', balance: 20 } })
+  await openAdmin()
+  clickIn('Caio', 'Ver conta')
+
+  expect(await screen.findByRole('heading', { name: 'Olá, Caio' })).toBeInTheDocument()
+  expect(screen.getByText(/Cc 0005-5/)).toBeInTheDocument()
+  expect(screen.getByText(/^R\$\s20,00$/)).toBeInTheDocument()
+
+  // A escolha continua valendo ao ir e voltar
+  click('Administrar dados')
+  click('Voltar à conta')
+  expect(await screen.findByRole('heading', { name: 'Olá, Caio' })).toBeInTheDocument()
+})
+
+test('volta para a primeira conta se a escolhida for excluída', async () => {
+  users.push({ ...structuredClone(ana), id: 5, name: 'Caio' })
+  await openAdmin()
+  clickIn('Caio', 'Ver conta')
+  await screen.findByRole('heading', { name: 'Olá, Caio' })
+  click('Administrar dados')
+  await screen.findByRole('listitem', { name: 'Caio' })
+  clickIn('Caio', 'Excluir')
+  click('Sim, excluir')
+  await screen.findByText('Usuário Caio excluído.')
+  click('Voltar à conta')
+
+  expect(await screen.findByRole('heading', { name: 'Olá, Ana' })).toBeInTheDocument()
+})
+
+test('avisa quando não há contas', async () => {
   users = []
   await login()
-  click(/Listar usuários/)
 
-  expect(await screen.findByText('Nenhum usuário cadastrado.')).toBeInTheDocument()
+  expect(await screen.findByText(/Nenhuma conta cadastrada/)).toBeInTheDocument()
 })
 
-test('busca por id e avisa se o usuário não existir', async () => {
-  await login()
-  click(/Buscar por id/)
-  type('Id do usuário', '99')
-  click('Buscar')
-
-  expect(await screen.findByRole('alert')).toHaveTextContent('Usuário não encontrado.')
+test('busca por nome ou id', async () => {
+  users.push({ ...structuredClone(ana), id: 5, name: 'Caio' })
+  await openAdmin()
+  type('Buscar por nome ou id', '5')
+  expect(screen.getByRole('listitem', { name: 'Caio' })).toBeInTheDocument()
+  expect(screen.queryByRole('listitem', { name: 'Ana' })).not.toBeInTheDocument()
+  type('Buscar por nome ou id', 'an')
+  expect(screen.getByRole('listitem', { name: 'Ana' })).toBeInTheDocument()
+  type('Buscar por nome ou id', '99')
+  expect(screen.getByText('Nenhum usuário encontrado.')).toBeInTheDocument()
 })
 
-test('cadastra um usuário e abre os detalhes dele', async () => {
-  await login()
-  click(/Cadastrar usuário/)
+test('cadastra um usuário e mostra na lista', async () => {
+  await openAdmin()
+  click('Cadastrar usuário')
   type('Nome', ' Bia ')
   type('Número da conta', '0002-2')
   type('Número do cartão', 'xxxx 2222')
@@ -144,7 +181,7 @@ test('cadastra um usuário e abre os detalhes dele', async () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Adicionar' })[1])
   click('Salvar')
 
-  expect(await screen.findByRole('heading', { name: 'Bia' })).toBeInTheDocument()
+  expect(await screen.findByRole('listitem', { name: 'Bia' })).toBeInTheDocument()
   expect(screen.getByText('Usuário cadastrado.')).toBeInTheDocument()
   // Campos vazios viram null e itens em branco não são enviados
   expect(calls.find((call) => call.method === 'POST')!.body).toEqual({
@@ -157,8 +194,8 @@ test('cadastra um usuário e abre os detalhes dele', async () => {
 })
 
 test('mostra em português o erro da API e mantém o que foi digitado', async () => {
-  await login()
-  click(/Cadastrar usuário/)
+  await openAdmin()
+  click('Cadastrar usuário')
   type('Nome', 'Bia')
   type('Número da conta', '0001-1')
   type('Número do cartão', 'xxxx 2222')
@@ -170,12 +207,12 @@ test('mostra em português o erro da API e mantém o que foi digitado', async ()
 })
 
 test('edita sem perder os dados que não mudaram', async () => {
-  await openAna()
-  click('Editar')
+  await openAdmin()
+  clickIn('Ana', 'Editar')
   type('Nome', 'Ana Maria')
   click('Salvar')
 
-  expect(await screen.findByRole('heading', { name: 'Ana Maria' })).toBeInTheDocument()
+  expect(await screen.findByRole('listitem', { name: 'Ana Maria' })).toBeInTheDocument()
   expect(calls.find((call) => call.method === 'PUT')!.body).toEqual({
     name: 'Ana Maria',
     account: { number: '0001-1', agency: '0001', balance: 1327.67, limit: 500 },
@@ -186,15 +223,15 @@ test('edita sem perder os dados que não mudaram', async () => {
 })
 
 test('só exclui depois da confirmação na janela', async () => {
-  await openAna()
+  await openAdmin()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  click('Excluir')
+  clickIn('Ana', 'Excluir')
   expect(screen.getByRole('dialog', { name: 'Excluir usuário?' })).toHaveTextContent('Ana')
   click('Cancelar')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
 
-  click('Excluir')
+  clickIn('Ana', 'Excluir')
   click('Sim, excluir')
 
   expect(await screen.findByText('Usuário Ana excluído.')).toBeInTheDocument()
@@ -202,8 +239,8 @@ test('só exclui depois da confirmação na janela', async () => {
 })
 
 test('mostra na janela o erro da exclusão', async () => {
-  await openAna()
-  click('Excluir')
+  await openAdmin()
+  clickIn('Ana', 'Excluir')
   fail = (method) => (method === 'DELETE' ? new Response(null, { status: 502 }) : undefined)
   click('Sim, excluir')
 

@@ -18,7 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * O perfil dev exige login só em /users, com o usuário e a senha "dev". O prd exige o login da API em todos os
- * endereços, menos na verificação de saúde.
+ * endereços, menos na tela de login e na verificação de saúde.
  * Sem nenhum desses perfis, vale o padrão do Spring Security, que também bloqueia tudo.
  */
 @Configuration
@@ -56,6 +56,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // A Railway verifica a saúde da aplicação sem login
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        // Arquivos das telas: não contêm dados, e os dados continuam exigindo login
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg", "/assets/**").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

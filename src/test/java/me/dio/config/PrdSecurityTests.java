@@ -63,10 +63,19 @@ class PrdSecurityTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/users", "/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error",
+    @ValueSource(strings = {"/users", "/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/error", "/outra-pagina",
             "/actuator", "/actuator/env", "/actuator/health/liveness"})
     void blocksRequestsWithoutLogin(String path) {
         assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    // Os arquivos ficam em src/test/resources/static
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/index.html", "/assets/app.js"})
+    void opensScreensWithoutLogin(String path) {
+        var response = rest.getForEntity(path, String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("teste");
     }
 
     @Test
@@ -110,7 +119,7 @@ class PrdSecurityTests {
         assertThat(logged.getForEntity("/v3/api-docs", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(logged.getForEntity("/swagger-ui/index.html", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(logged.getForEntity("/users/999", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(logged.getForEntity("/", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(logged.getForEntity("/outra-pagina", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(logged.postForEntity("/users", user(), String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
 

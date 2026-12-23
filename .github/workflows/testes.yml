@@ -47,7 +47,12 @@ jobs:
           npm ci
           npm run lint
           npm test
-          npm run build
+
+      # Mesmo pacote que a Railway publica, com as telas dentro
+      - name: Montar o pacote
+        run: |
+          bash ./gradlew bootJar --console=plain
+          unzip -l build/libs/*-SNAPSHOT.jar | grep static/index.html
 
       - name: Guardar o relatório se algum teste falhar
         if: failure()
