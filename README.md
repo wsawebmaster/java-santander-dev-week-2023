@@ -9,7 +9,129 @@
  - **OpenAPI (Swagger)**: Vamos criar uma documentação de API eficaz e fácil de entender usando a OpenAPI (Swagger), perfeitamente alinhada com a alta produtividade que o Spring Boot oferece;
  - **Railway**: facilita o deploy e monitoramento de nossas soluções na nuvem, além de oferecer diversos bancos de dados como serviço e pipelines de CI/CD.
 
-## Como Executar Localmente
+## 🧭 Comece por aqui
+
+Existem três formas de usar esta API. Na dúvida, siga esta ordem:
+
+| Quero... | Onde a API roda | Banco de dados | O que fazer |
+|---|---|---|---|
+| **Só experimentar** | Na internet (Railway) | PostgreSQL da Railway | Nada a instalar: abra o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html) |
+| **Desenvolver e testar à vontade** | No meu computador, perfil `dev` | H2, em memória (os dados somem ao encerrar) | [Rodar no computador](#-rodar-no-computador-perfil-dev) |
+| **Usar o banco da Railway no meu computador** | No meu computador, perfil `prd` | PostgreSQL da Railway | [Usar o banco da Railway](#-usar-o-banco-da-railway-perfil-prd) |
+
+> **Atenção:** a API online é pública e não tem login. Não cadastre dados reais. O perfil `prd` pode usar o **mesmo banco** da API online: nesse caso, o que for cadastrado em um aparece no outro.
+
+## 🌐 Endereços (URLs)
+
+| | Local (aplicação rodando no computador) | Online (Railway) |
+|---|---|---|
+| **Endereço base** | `http://localhost:8080` | `https://sdw2023-api-prd.up.railway.app` |
+| **Swagger** (página de testes) | http://localhost:8080/swagger-ui.html | https://sdw2023-api-prd.up.railway.app/swagger-ui.html |
+| **Cadastrar usuário** (`POST`) | `http://localhost:8080/users` | `https://sdw2023-api-prd.up.railway.app/users` |
+| **Consultar usuário** (`GET`) | http://localhost:8080/users/1 | https://sdw2023-api-prd.up.railway.app/users/1 |
+| **Documentação em JSON** | http://localhost:8080/v3/api-docs | https://sdw2023-api-prd.up.railway.app/v3/api-docs |
+| **Console do banco H2** | http://localhost:8080/h2-console (só no perfil `dev`) | Não existe |
+
+ - Os endereços locais só abrem **enquanto a aplicação está rodando** no seu computador.
+ - No `GET`, troque o `1` do final pelo `id` do usuário.
+ - O `POST` não funciona digitando o endereço no navegador: use o Swagger ou o terminal.
+ - Abrir só o endereço base mostra um erro. É esperado, porque a API não tem página inicial.
+
+Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `sdw2023` e a senha em branco.
+
+## 🧪 Testar a API
+
+O passo a passo é o mesmo no local e no online. Só muda o endereço.
+
+### Pelo Swagger (mais fácil)
+
+**Cadastre um usuário:**
+
+ 1. Abra o Swagger, [local](http://localhost:8080/swagger-ui.html) ou [online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html).
+ 2. Clique em **`POST /users`** e depois em **Try it out**.
+ 3. Apague o texto que está na caixa e cole o [exemplo de cadastro](#exemplo-de-cadastro).
+ 4. Clique em **Execute**.
+ 5. Em **Server response**, deve aparecer o código `201`. Anote o `id` do usuário, que é o primeiro da resposta.
+
+**Consulte o usuário:**
+
+ 1. Clique em **`GET /users/{id}`** e depois em **Try it out**.
+ 2. Digite o `id` que você anotou e clique em **Execute**.
+ 3. Deve aparecer o código `200` com os dados do usuário.
+
+### Pelo terminal (PowerShell 7)
+
+Escolha **um** dos endereços:
+
+```powershell
+$api = "http://localhost:8080"                       # local
+$api = "https://sdw2023-api-prd.up.railway.app"      # online
+```
+
+Cadastre um usuário e consulte o que foi criado:
+
+```powershell
+$numero = Get-Random -Minimum 10000000 -Maximum 99999999
+$body = @"
+{
+  "name": "Teste",
+  "account": { "number": "$numero-0", "agency": "0001", "balance": 100.00, "limit": 500.00 },
+  "card": { "number": "xxxx xxxx $numero", "limit": 1000.00 },
+  "features": [],
+  "news": []
+}
+"@
+$usuario = Invoke-RestMethod "$api/users" -Method Post -ContentType "application/json" -Body $body
+Invoke-RestMethod "$api/users/$($usuario.id)"
+```
+
+### Exemplo de cadastro
+
+Para cadastrar mais de um usuário, troque o número da conta (`account.number`) e o do cartão (`card.number`), que não podem se repetir.
+
+```json
+{
+  "name": "Wagner",
+  "account": {
+    "number": "00000000-0",
+    "agency": "0000",
+    "balance": 1327.67,
+    "limit": 7000.00
+  },
+  "features": [
+    {
+      "icon": "URL",
+      "description": "Descrição da Feature"
+    }
+  ],
+  "card": {
+    "number": "xxxx xxxx xxxx 0000",
+    "limit": 5000.00
+  },
+  "news": [
+    {
+      "icon": "URL",
+      "description": "Descrição da Novidade"
+    }
+  ]
+}
+```
+
+### O que cada resposta significa
+
+| Código | Significado |
+|---|---|
+| `200` | Usuário encontrado |
+| `201` | Usuário cadastrado |
+| `404` com `Resource ID not found.` | Não existe usuário com esse `id`. A API está funcionando |
+| `422` com `This Account number already exists.` | O número da conta já foi usado. Troque-o |
+| `500` com `Unexpected server error` | Erro inesperado. Confira se o número do cartão já foi usado e se o JSON está correto |
+| `502` (só no online) | A aplicação está fora do ar na Railway. Veja [Publicar na Railway](#-publicar-na-railway-deploy) |
+| Página não abre (só no local) | A aplicação não está rodando no seu computador |
+
+## 💻 Rodar no computador (perfil `dev`)
+
+Use este modo para desenvolver. Ele não precisa de banco instalado nem do arquivo `.env`.
 
 ### 1. Instale o Java 17
 
@@ -52,8 +174,7 @@ Deixe o terminal aberto enquanto usa a aplicação. É normal a barra do Gradle 
 
 ### 5. Abra no navegador
 
- - **Swagger UI**: http://localhost:8080/swagger-ui.html
- - **Console do H2**: http://localhost:8080/h2-console (JDBC URL: `jdbc:h2:mem:sdw2023`, usuário: `sdw2023`, senha em branco)
+Abra o Swagger em http://localhost:8080/swagger-ui.html e siga [Testar a API](#-testar-a-api).
 
 O perfil `dev` usa um banco H2 em memória: ele começa vazio e os dados são perdidos ao encerrar a aplicação.
 
@@ -77,44 +198,7 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Env
 . $PROFILE
 ```
 
-### Endpoints
-
-| Método | Caminho | Descrição |
-|---|---|---|
-| `POST` | `/users` | Cria um usuário |
-| `GET` | `/users/{id}` | Busca um usuário pelo ID |
-
-Exemplo de corpo para o `POST /users`:
-
-```json
-{
-  "name": "Wagner",
-  "account": {
-    "number": "00000000-0",
-    "agency": "0000",
-    "balance": 1327.67,
-    "limit": 7000.00
-  },
-  "features": [
-    {
-      "icon": "URL",
-      "description": "Descrição da Feature"
-    }
-  ],
-  "card": {
-    "number": "xxxx xxxx xxxx 0000",
-    "limit": 5000.00
-  },
-  "news": [
-    {
-      "icon": "URL",
-      "description": "Descrição da Novidade"
-    }
-  ]
-}
-```
-
-### Testes
+### Testes automatizados
 
 Windows (PowerShell):
 
@@ -128,11 +212,13 @@ Linux/macOS:
 sh ./gradlew test
 ```
 
-### Perfil de produção
+## 🐘 Usar o banco da Railway (perfil `prd`)
 
-O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/).
+O perfil `prd` usa PostgreSQL. O passo a passo abaixo conecta a aplicação, rodando no seu computador, a um banco criado na [Railway](https://railway.app/). Antes, siga os passos 1 e 2 de [Rodar no computador](#-rodar-no-computador-perfil-dev), para ter o Java.
 
-#### 1. Ative o acesso público do banco (TCP Proxy)
+Os passos 1, 2, 3 e 5 são feitos só na primeira vez. No dia a dia, basta o passo 4.
+
+### 1. Ative o acesso público do banco (TCP Proxy)
 
 O endereço que termina em `.railway.internal` só funciona dentro da Railway. Para conectar do seu computador, é preciso um endereço público:
 
@@ -151,7 +237,7 @@ railway tcp-proxy create --port 5432 --service Postgres --json
 
 > **Atenção:** com o TCP Proxy ativo, o banco aceita conexões da internet, protegido por usuário e senha, e o tráfego pode ser cobrado. Remova o TCP Proxy quando não precisar mais dele.
 
-#### 2. Crie o arquivo `.env`
+### 2. Crie o arquivo `.env`
 
 Na raiz do projeto, copie o arquivo de exemplo:
 
@@ -161,7 +247,7 @@ cp .env.example .env
 
 O `.env` guarda a senha do banco e não deve ir para o Git (já está no `.gitignore`).
 
-#### 3. Preencha o `.env`
+### 3. Preencha o `.env`
 
 | Variável | De onde copiar |
 |---|---|
@@ -183,7 +269,7 @@ PGPASSWORD=sua-senha
  - Não copie `PGHOST` e `PGPORT` da aba Variables: esses são os endereços internos.
  - No `PGHOST`, coloque só o nome do servidor, e não a URL inteira (`postgresql://...`).
 
-#### 4. Mude para o perfil `prd` e teste a conexão
+### 4. Mude para o perfil `prd` e teste a conexão
 
 Se a aplicação estiver rodando, encerre-a com `Ctrl+C`. Depois:
 
@@ -211,7 +297,7 @@ Com o banco ainda vazio, o resultado esperado é o erro `Schema-validation: miss
 | `Connection refused` ou `timed out` | Confira o `PGPORT` e se o TCP Proxy está ativo |
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD` |
 
-#### 5. Crie as tabelas (só na primeira vez)
+### 5. Crie as tabelas (só na primeira vez)
 
 Nesse perfil a aplicação apenas valida as tabelas. Para criá-las, rode uma vez com `update`:
 
@@ -234,9 +320,9 @@ Quando aparecer `Started Application`, encerre com `Ctrl+C`. No Windows, remova 
 Remove-Item Env:SPRING_JPA_HIBERNATE_DDLAUTO
 ```
 
-#### 6. Rode normalmente
+### 6. Rode normalmente
 
-Repita o comando do passo 4. Agora deve aparecer `Started Application`, e os dados cadastrados ficam salvos no banco da Railway.
+Repita o comando do passo 4. Agora deve aparecer `Started Application`, e os dados cadastrados ficam salvos no banco da Railway. Os endereços são os mesmos da coluna **Local** em [Endereços](#-endereços-urls).
 
 Para voltar ao banco em memória, use o perfil `dev`. No Windows:
 
@@ -244,9 +330,45 @@ Para voltar ao banco em memória, use o perfil `dev`. No Windows:
 $env:SPRING_PROFILES_ACTIVE = "dev"
 ```
 
-#### No deploy
+## 🚀 Publicar na Railway (deploy)
 
-O `.env` não é usado no deploy: configure as variáveis no próprio serviço da aplicação na Railway, com o endereço interno do banco. Variáveis de ambiente sempre têm prioridade sobre o `.env`.
+Depois da configuração inicial, **cada merge na `main` publica a nova versão automaticamente**.
+
+### Configuração inicial (só na primeira vez)
+
+ 1. No projeto da Railway, crie o banco: **New → Database → PostgreSQL**.
+ 2. Crie as tabelas, seguindo [Usar o banco da Railway](#-usar-o-banco-da-railway-perfil-prd).
+ 3. Adicione a aplicação: **New → GitHub Repo** e escolha este repositório.
+ 4. No serviço da **aplicação** (não no do Postgres), abra a aba **Variables** e adicione:
+
+    ```text
+    SPRING_PROFILES_ACTIVE=prd
+    PORT=8080
+    PGHOST=${{Postgres.PGHOST}}
+    PGPORT=${{Postgres.PGPORT}}
+    PGDATABASE=${{Postgres.PGDATABASE}}
+    PGUSER=${{Postgres.PGUSER}}
+    PGPASSWORD=${{Postgres.PGPASSWORD}}
+    ```
+
+    Copie exatamente assim: a Railway troca cada `${{...}}` pelo valor real. Se o serviço do banco tiver outro nome, troque `Postgres` por ele.
+ 5. Em **Settings → Networking**, clique em **Generate Domain** para criar o endereço público. Mantenha a rede privada (**Private Networking**) ativa, porque a aplicação a usa para acessar o banco.
+ 6. Aplique as mudanças (**Deploy**).
+
+O arquivo `.env` não é usado aqui: ele serve só para o seu computador.
+
+### Confira se funcionou
+
+ 1. No serviço da aplicação, abra **Deployments**. O último deve estar como `SUCCESS` ou **Active**.
+ 2. Abra o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html).
+
+Se o deploy falhar, abra os logs dele e procure:
+
+| Mensagem | O que fazer |
+|---|---|
+| `The connection attempt failed` ou `timed out` | As variáveis apontam para um banco que não responde. Confira se estão como no passo 4 |
+| `password authentication failed` | Confira `PGUSER` e `PGPASSWORD`, como no passo 4 |
+| `Schema-validation: missing table` | A conexão funcionou, mas faltam as tabelas. Volte ao passo 2 |
 
 ## 💻 [Link do Figma](https://www.figma.com/file/0ZsjwjsYlYd3timxqMWlbj/SANTANDER---Projeto-Web%2FMobile?type=design&node-id=1421%3A432&mode=design&t=6dPQuerScEQH0zAn-1)
 
@@ -299,27 +421,6 @@ Este projeto foi construído com um viés totalmente educacional para a DIO. Por
 ### [digitalinnovationone/santander-dev-week-2023-api](https://github.com/digitalinnovationone/santander-dev-week-2023-api)
 
 Lá incluímos todas os endpoints de CRUD, além de aplicar boas práticas (uso de DTOs e refinamento na documentação da OpenAPI). Sendo assim, caso queira um desafio/referência mais completa é só acessar 👊🤩
-
-Banco de Dados Online PostgreSQL
-[Railway](https://railway.app/)
- - New Project
- - Provision PostgreSQL
- - No projeto adicione uma nova Application PRD inserindo as informações do Connect a partir da PGDATABASE
-Na primeira vez, crie as tabelas como explicado em [Perfil de produção](#perfil-de-produção), sem precisar alterar o application-prd.yml
-
-Deploy da API na Nuvem (Railway)
- - +New
- - GitHub Repo
- - Only select repositories
- - Disable Private Networking
- - Generate Domain
- - Settings
- - Shared Variables
-   - SPRING_PROFILES_ACTIVE     prd
-   
-Nas configurações vá em variables e adicione as informações de acesso ao banco mais PORT=8080
-
-
 
 ---
 ---
