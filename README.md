@@ -130,7 +130,47 @@ sh ./gradlew test
 
 ### Perfil de produção
 
-O perfil `prd` usa PostgreSQL e exige as variáveis de ambiente `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` e `PGPASSWORD`. As tabelas já precisam existir no banco, pois nesse perfil a aplicação apenas valida o esquema.
+O perfil `prd` usa PostgreSQL. Para rodar localmente com ele, copie o arquivo de exemplo na raiz do projeto:
+
+```shell
+cp .env.example .env
+```
+
+Preencha o `.env` com os dados do seu banco, sem aspas. Na Railway, use os dados da `DATABASE_PUBLIC_URL`, que fica na aba Variables do PostgreSQL. O `.env` contém a senha e não deve ir para o Git (já está no `.gitignore`).
+
+Nesse perfil a aplicação apenas valida as tabelas. **Só na primeira vez**, com o banco vazio, crie-as assim:
+
+Windows (PowerShell):
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "prd"
+$env:SPRING_JPA_HIBERNATE_DDLAUTO = "update"
+.\gradlew.bat bootRun
+```
+
+Linux/macOS:
+
+```bash
+SPRING_PROFILES_ACTIVE=prd SPRING_JPA_HIBERNATE_DDLAUTO=update sh ./gradlew bootRun
+```
+
+Depois de `Started Application`, encerre com `Ctrl+C` e rode normalmente:
+
+Windows (PowerShell):
+
+```powershell
+Remove-Item Env:SPRING_JPA_HIBERNATE_DDLAUTO -ErrorAction Ignore
+$env:SPRING_PROFILES_ACTIVE = "prd"
+.\gradlew.bat bootRun
+```
+
+Linux/macOS:
+
+```bash
+SPRING_PROFILES_ACTIVE=prd sh ./gradlew bootRun
+```
+
+As variáveis de ambiente têm prioridade sobre o `.env`. No deploy, o `.env` não é usado: configure as variáveis no próprio serviço da aplicação.
 
 ## 💻 [Link do Figma](https://www.figma.com/file/0ZsjwjsYlYd3timxqMWlbj/SANTANDER---Projeto-Web%2FMobile?type=design&node-id=1421%3A432&mode=design&t=6dPQuerScEQH0zAn-1)
 
@@ -189,7 +229,7 @@ Banco de Dados Online PostgreSQL
  - New Project
  - Provision PostgreSQL
  - No projeto adicione uma nova Application PRD inserindo as informações do Connect a partir da PGDATABASE
-Pela primeira vez para que seja criado as tabelas você deve alterar o conteúdo do arquivo application-prd.yml (ddl-auto: create), após criado retorne para (ddl-auto: validate) 
+Na primeira vez, crie as tabelas como explicado em [Perfil de produção](#perfil-de-produção), sem precisar alterar o application-prd.yml
 
 Deploy da API na Nuvem (Railway)
  - +New
