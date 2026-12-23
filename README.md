@@ -57,7 +57,15 @@ Na API online, só abrem sem login a tela de entrada do frontend e a verificaç�
 
 ### Acesso de visitante (só consulta)
 
-Para mostrar o projeto a outras pessoas sem passar a sua senha, crie um segundo login. É opcional.
+Para conhecer o projeto online, abra https://sdw2023-api-prd.up.railway.app e entre com:
+
+| Usuário | Senha |
+|---|---|
+| `visitante` | `01234567891011` |
+
+Esse acesso é público e só permite consultar as contas, que têm dados fictícios.
+
+**Como configurar na Railway** (é opcional: sem isso, só existe o login principal):
 
  1. Na Railway, abra a aba **Variables** da **aplicação** e adicione `API_VIEWER_USER` e `API_VIEWER_PASSWORD`.
  2. Use um usuário e uma senha **diferentes** dos seus. A senha também precisa ter pelo menos 12 caracteres.
