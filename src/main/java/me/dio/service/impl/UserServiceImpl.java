@@ -1,10 +1,15 @@
 package me.dio.service.impl;
 
+import me.dio.domain.model.Account;
+import me.dio.domain.model.Card;
 import me.dio.domain.model.User;
 import me.dio.domain.repository.UserRepository;
 import me.dio.service.UserService;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.NoSuchElementException;
 
 @Service
@@ -17,25 +22,75 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public List<User> findAll() {
+        return userRepository.findAll(Sort.by("id"));
+    }
+
+    @Override
     public User findById(Long id) {
         return userRepository.findById(id).orElseThrow(NoSuchElementException::new);
     }
 
     @Override
     public User create(User userToCreate) {
-        requireText(userToCreate.getName(), "Name");
-        var account = userToCreate.getAccount();
-        requireText(account == null ? null : account.getNumber(), "Account number");
-        var card = userToCreate.getCard();
-        requireText(card == null ? null : card.getNumber(), "Card number");
-
-        if (userRepository.existsByAccountNumber(account.getNumber())) {
-            throw new IllegalArgumentException("This Account number already exists.");
-        }
-        if (userRepository.existsByCardNumber(card.getNumber())) {
-            throw new IllegalArgumentException("This Card number already exists.");
-        }
+        requireData(userToCreate);
+        rejectRepeated(userRepository.existsByAccountNumber(userToCreate.getAccount().getNumber()), "Account");
+        rejectRepeated(userRepository.existsByCardNumber(userToCreate.getCard().getNumber()), "Card");
         return userRepository.save(userToCreate);
+    }
+
+    // Troca todos os dados, mas mantém os ids do usuário, da conta e do cartão
+    @Override
+    @Transactional
+    public User update(Long id, User userToUpdate) {
+        var user = findById(id);
+        requireData(userToUpdate);
+        var newAccount = userToUpdate.getAccount();
+        var newCard = userToUpdate.getCard();
+        rejectRepeated(userRepository.existsByAccountNumberAndIdNot(newAccount.getNumber(), id), "Account");
+        rejectRepeated(userRepository.existsByCardNumberAndIdNot(newCard.getNumber(), id), "Card");
+
+        user.setName(userToUpdate.getName());
+        if (user.getAccount() == null) {
+            user.setAccount(new Account());
+        }
+        user.getAccount().setNumber(newAccount.getNumber());
+        user.getAccount().setAgency(newAccount.getAgency());
+        user.getAccount().setBalance(newAccount.getBalance());
+        user.getAccount().setLimit(newAccount.getLimit());
+        if (user.getCard() == null) {
+            user.setCard(new Card());
+        }
+        user.getCard().setNumber(newCard.getNumber());
+        user.getCard().setLimit(newCard.getLimit());
+        replaceItems(user.getFeatures(), userToUpdate.getFeatures());
+        replaceItems(user.getNews(), userToUpdate.getNews());
+        return userRepository.saveAndFlush(user);
+    }
+
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        userRepository.delete(findById(id));
+    }
+
+    private static <T> void replaceItems(List<T> current, List<T> replacement) {
+        current.clear();
+        if (replacement != null) {
+            current.addAll(replacement);
+        }
+    }
+
+    private static void requireData(User user) {
+        requireText(user.getName(), "Name");
+        requireText(user.getAccount() == null ? null : user.getAccount().getNumber(), "Account number");
+        requireText(user.getCard() == null ? null : user.getCard().getNumber(), "Card number");
+    }
+
+    private static void rejectRepeated(boolean repeated, String field) {
+        if (repeated) {
+            throw new IllegalArgumentException("This " + field + " number already exists.");
+        }
     }
 
     private static void requireText(String value, String field) {

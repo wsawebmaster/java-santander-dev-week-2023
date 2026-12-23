@@ -11,6 +11,8 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -60,7 +62,7 @@ class PrdSecurityTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error",
+    @ValueSource(strings = {"/users", "/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error",
             "/actuator", "/actuator/env", "/actuator/health/liveness"})
     void blocksRequestsWithoutLogin(String path) {
         assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -109,6 +111,22 @@ class PrdSecurityTests {
         assertThat(logged.getForEntity("/users/999", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(logged.getForEntity("/", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(logged.postForEntity("/users", user(), String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    @Test
+    void requiresLoginToChangeAndDelete() {
+        var logged = rest.withBasicAuth("tester", "senha-de-teste-123");
+        logged.postForEntity("/users", new HttpEntity<>(Map.of("name", "Protegida",
+                "account", Map.of("number", "protegida-1"), "card", Map.of("number", "protegida-1"))), String.class);
+        String before = logged.getForObject("/users", String.class);
+
+        for (var method : new HttpMethod[]{HttpMethod.PUT, HttpMethod.DELETE}) {
+            var request = new HttpEntity<>(Map.of("name", "Invasor"));
+            assertThat(rest.exchange("/users/1", method, request, String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+        assertThat(before).contains("Protegida");
+        assertThat(logged.getForObject("/users", String.class)).isEqualTo(before);
     }
 
     private static Map<String, Object> user() {
