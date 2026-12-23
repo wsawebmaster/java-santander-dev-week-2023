@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { createApi, type Api } from './api'
 import Page from './Page'
 
-export default function Login({ onLogin }: { onLogin: (api: Api) => void }) {
+export default function Login({ onLogin }: { onLogin: (api: Api, canEdit: boolean) => void }) {
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
 
@@ -13,9 +13,9 @@ export default function Login({ onLogin }: { onLogin: (api: Api) => void }) {
     setSending(true)
     setError('')
     try {
-      // A API não tem um endereço de login: se a lista responder, a senha está certa
-      await api.list()
-      onLogin(api)
+      // Se a API responder, a senha está certa
+      const { canEdit } = await api.me()
+      onLogin(api, canEdit)
     } catch (failure) {
       setError((failure as Error).message)
       setSending(false)
@@ -26,7 +26,7 @@ export default function Login({ onLogin }: { onLogin: (api: Api) => void }) {
     <Page title="Dev Week 2023" subtitle="Projeto de estudo, sem vínculo com o banco">
       <form className="card narrow" onSubmit={submit}>
         <h2>Entrar</h2>
-        <p className="muted">Use o usuário e a senha da API.</p>
+        <p className="muted">Use o usuário e a senha que você recebeu.</p>
         <label>
           Usuário
           <input name="username" autoComplete="username" required autoFocus />
@@ -38,7 +38,7 @@ export default function Login({ onLogin }: { onLogin: (api: Api) => void }) {
         {error && <p role="alert" className="error">{error}</p>}
         <button type="submit" disabled={sending}>{sending ? 'Entrando…' : 'Entrar'}</button>
         {import.meta.env.DEV && (
-          <p className="muted">No computador, use o usuário <code>dev</code> e a senha <code>dev</code>.</p>
+          <p className="muted">No computador, use o usuário <code>dev</code> e a senha <code>dev</code>. Para só consultar, use <code>visitante</code> nos dois.</p>
         )}
       </form>
     </Page>

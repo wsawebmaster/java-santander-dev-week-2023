@@ -46,7 +46,7 @@ Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `
 
 A API online e o perfil `prd` pedem usuário e senha em todos os endereços com dados, inclusive no Swagger. O frontend online usa esse mesmo login.
 
-No computador, o perfil `dev` pede login só em `/users`: use o usuário `dev` e a senha `dev`. Eles não funcionam na API online.
+No computador, o perfil `dev` pede login só em `/users` e `/me`: use o usuário `dev` e a senha `dev`, ou `visitante` e `visitante` para só consultar. Eles não funcionam na API online.
 
 Na API online, só abrem sem login a tela de entrada do frontend e a verificação de saúde (`/actuator/health`), que informa se a aplicação está no ar (`UP`) ou com problema (`DOWN`).
 
@@ -54,6 +54,22 @@ Na API online, só abrem sem login a tela de entrada do frontend e a verificaç�
  - A senha precisa ter pelo menos 12 caracteres. Sem essas variáveis, a aplicação não sobe.
  - No navegador, uma janela pede o login ao abrir o Swagger.
  - Para trocar a senha, mude a `API_PASSWORD` na Railway e aplique o deploy.
+
+### Acesso de visitante (só consulta)
+
+Para mostrar o projeto a outras pessoas sem passar a sua senha, crie um segundo login. É opcional.
+
+ 1. Na Railway, abra a aba **Variables** da **aplicação** e adicione `API_VIEWER_USER` e `API_VIEWER_PASSWORD`.
+ 2. Use um usuário e uma senha **diferentes** dos seus. A senha também precisa ter pelo menos 12 caracteres.
+ 3. Aplique o deploy.
+
+| | Seu login | Visitante |
+|---|---|---|
+| Ver e escolher contas | Sim | Sim |
+| Cadastrar, editar e excluir | Sim | Não (`403`) |
+| Swagger | Sim | Não (`403`) |
+
+O visitante vê os dados de **todas** as contas: cadastre só dados fictícios. Para encerrar o acesso, apague as duas variáveis e aplique o deploy.
 
 ## 🧪 Testar a API
 
@@ -276,9 +292,9 @@ O frontend fica na pasta `frontend`. Depois do login, ele simula a tela de uma c
 
  3. Abra http://localhost:5173 no navegador.
  4. Entre com o usuário `dev` e a senha `dev`.
- 5. Escolha **Cadastrar usuário**. A lista começa vazia, porque o banco do perfil `dev` fica na memória e se perde ao encerrar a API.
+ 5. Clique em **Administrar dados** e depois em **Cadastrar usuário**. A lista começa vazia, porque o banco do perfil `dev` fica na memória e se perde ao encerrar a API.
 
-Para editar ou excluir, abra o usuário pela lista ou pela busca. O login fica só na memória da página: ao recarregar, é preciso entrar de novo.
+Em **Administrar dados**, use **Ver conta** para trocar a conta da tela inicial, ou **Editar** e **Excluir**. Ao salvar, a tela abre a conta salva. O login fica só na memória da página: ao recarregar, é preciso entrar de novo.
 
 O deploy publica as telas junto com a API, em https://sdw2023-api-prd.up.railway.app. Online, entre com o [login da API](#-login-da-api-online).
 
@@ -462,7 +478,7 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Telas** | Só a API, sem telas | Frontend em React com login e todas as operações. Veja [Rodar o frontend](#-rodar-o-frontend-react) |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 57 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 67 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Tabelas do banco** | Criadas pelo Hibernate, sem registro das mudanças | Criadas por scripts guardados no Git. Veja [Mudar as tabelas do banco](#-mudar-as-tabelas-do-banco-flyway) |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |

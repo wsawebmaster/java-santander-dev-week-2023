@@ -9,6 +9,8 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("dev")
@@ -32,5 +34,14 @@ class DevSecurityTests {
                 .isEqualTo(401);
         assertThat(rest.withBasicAuth("dev", "dev").getForEntity("/users", String.class).getStatusCode().value())
                 .isEqualTo(200);
+    }
+
+    @Test
+    void visitorOnlyReads() {
+        var visitor = rest.withBasicAuth("visitante", "visitante");
+        assertThat(visitor.getForEntity("/users", String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(visitor.getForObject("/me", String.class)).isEqualTo("{\"canEdit\":false}");
+        assertThat(visitor.postForEntity("/users", Map.of("name", "x"), String.class).getStatusCode().value())
+                .isEqualTo(403);
     }
 }

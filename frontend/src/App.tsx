@@ -4,8 +4,8 @@ import Dashboard from './Dashboard'
 import Login from './Login'
 
 export default function App() {
-  const [api, setApi] = useState<Api | null>(null)
+  const [session, setSession] = useState<{ api: Api; canEdit: boolean } | null>(null)
 
-  if (!api) return <Login onLogin={setApi} />
-  return <Dashboard api={api} onLogout={() => setApi(null)} />
+  if (!session) return <Login onLogin={(api, canEdit) => setSession({ api, canEdit })} />
+  return <Dashboard {...session} onLogout={() => setSession(null)} />
 }

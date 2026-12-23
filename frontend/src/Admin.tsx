@@ -8,13 +8,15 @@ import { useLoad } from './useLoad'
 
 interface Props {
   api: Api
+  /** O visitante só escolhe a conta. A API também recusa as alterações dele */
+  canEdit: boolean
   onSelect: (id: number) => void
   onCreate: () => void
   onEdit: (user: User) => void
   onDeleted: (user: User) => void
 }
 
-export default function Admin({ api, onSelect, onCreate, onEdit, onDeleted }: Props) {
+export default function Admin({ api, canEdit, onSelect, onCreate, onEdit, onDeleted }: Props) {
   const { state, reload } = useLoad(api.list)
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<User | null>(null)
@@ -24,13 +26,13 @@ export default function Admin({ api, onSelect, onCreate, onEdit, onDeleted }: Pr
   const found = users.filter((user) => String(user.id) === term || user.name.toLowerCase().includes(term))
 
   return (
-    <Page title="Administrar dados" subtitle="Escolha a conta que aparece na tela inicial">
+    <Page title={canEdit ? 'Administrar dados' : 'Escolher conta'} subtitle="Escolha a conta que aparece na tela inicial">
       <div className="card toolbar">
         <label>
           Buscar por nome ou id
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <button type="button" onClick={onCreate}>Cadastrar usuário</button>
+        {canEdit && <button type="button" onClick={onCreate}>Cadastrar usuário</button>}
       </div>
 
       {state.status === 'loading' && <p role="status">Carregando usuários…</p>}
@@ -54,8 +56,12 @@ export default function Admin({ api, onSelect, onCreate, onEdit, onDeleted }: Pr
             </div>
             <div className="actions">
               <button type="button" onClick={() => onSelect(user.id)}>Ver conta</button>
-              <button type="button" className="secondary" onClick={() => onEdit(user)}>Editar</button>
-              <button type="button" className="secondary" onClick={() => setDeleting(user)}>Excluir</button>
+              {canEdit && (
+                <>
+                  <button type="button" className="secondary" onClick={() => onEdit(user)}>Editar</button>
+                  <button type="button" className="secondary" onClick={() => setDeleting(user)}>Excluir</button>
+                </>
+              )}
             </div>
           </li>
         ))}
