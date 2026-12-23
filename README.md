@@ -15,11 +15,11 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
 
 | Quero... | Onde a API roda | Banco de dados | O que fazer |
 |---|---|---|---|
-| **Só experimentar** | Na internet (Railway) | PostgreSQL da Railway | Nada a instalar: abra o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html) |
+| **Só experimentar** | Na internet (Railway) | PostgreSQL da Railway | Nada a instalar, mas exige [login](#-login-da-api-online): abra o [Swagger online](https://sdw2023-api-prd.up.railway.app/swagger-ui.html) |
 | **Desenvolver e testar à vontade** | No meu computador, perfil `dev` | H2, em memória (os dados somem ao encerrar) | [Rodar no computador](#-rodar-no-computador-perfil-dev) |
 | **Usar o banco da Railway no meu computador** | No meu computador, perfil `prd` | PostgreSQL da Railway | [Usar o banco da Railway](#-usar-o-banco-da-railway-perfil-prd) |
 
-> **Atenção:** a API online é pública e não tem login. Não cadastre dados reais. O perfil `prd` pode usar o **mesmo banco** da API online: nesse caso, o que for cadastrado em um aparece no outro.
+> **Atenção:** a API online exige usuário e senha em todos os endereços. O perfil `prd` pode usar o **mesmo banco** da API online: nesse caso, o que for cadastrado em um aparece no outro.
 
 ## 🌐 Endereços (URLs)
 
@@ -38,6 +38,15 @@ Existem três formas de usar esta API. Na dúvida, siga esta ordem:
  - Abrir só o endereço base mostra um erro. É esperado, porque a API não tem página inicial.
 
 Para entrar no console do H2, use a JDBC URL `jdbc:h2:mem:sdw2023`, o usuário `sdw2023` e a senha em branco.
+
+## 🔒 Login da API online
+
+A API online e o perfil `prd` pedem usuário e senha em **todos** os endereços, inclusive no Swagger. O perfil `dev` não pede login.
+
+ - O usuário e a senha ficam nas variáveis `API_USER` e `API_PASSWORD`: no arquivo `.env` (computador) e na aba **Variables** da aplicação (Railway).
+ - A senha precisa ter pelo menos 12 caracteres. Sem essas variáveis, a aplicação não sobe.
+ - No navegador, uma janela pede o login ao abrir o Swagger.
+ - Para trocar a senha, mude a `API_PASSWORD` na Railway e aplique o deploy.
 
 ## 🧪 Testar a API
 
@@ -64,8 +73,11 @@ O passo a passo é o mesmo no local e no online. Só muda o endereço.
 Escolha **um** dos endereços:
 
 ```powershell
-$api = "http://localhost:8080"                       # local
-$api = "https://sdw2023-api-prd.up.railway.app"      # online
+# Local, perfil dev (sem login)
+$api = "http://localhost:8080"; $login = @{}
+
+# Online (pede o usuário e a senha da API)
+$api = "https://sdw2023-api-prd.up.railway.app"; $login = @{ Authentication = "Basic"; Credential = Get-Credential }
 ```
 
 Cadastre um usuário e consulte o que foi criado:
@@ -81,8 +93,8 @@ $body = @"
   "news": []
 }
 "@
-$usuario = Invoke-RestMethod "$api/users" -Method Post -ContentType "application/json" -Body $body
-Invoke-RestMethod "$api/users/$($usuario.id)"
+$usuario = Invoke-RestMethod "$api/users" -Method Post -ContentType "application/json" -Body $body @login
+Invoke-RestMethod "$api/users/$($usuario.id)" @login
 ```
 
 ### Exemplo de cadastro
@@ -123,6 +135,7 @@ Para cadastrar mais de um usuário, troque o número da conta (`account.number`)
 |---|---|
 | `200` | Usuário encontrado |
 | `201` | Usuário cadastrado |
+| `401` | Faltou o login, ou o usuário ou a senha estão errados. Veja [Login da API online](#-login-da-api-online) |
 | `404` com `Resource ID not found.` | Não existe usuário com esse `id`. A API está funcionando |
 | `422` com `This Account number already exists.` | O número da conta já foi usado. Troque-o |
 | `500` com `Unexpected server error` | Erro inesperado. Confira se o número do cartão já foi usado e se o JSON está correto |
@@ -254,6 +267,7 @@ O `.env` guarda a senha do banco e não deve ir para o Git (já está no `.gitig
 | `PGHOST` | Endereço do TCP Proxy, só a parte **antes** dos dois-pontos |
 | `PGPORT` | Endereço do TCP Proxy, só o número **depois** dos dois-pontos |
 | `PGDATABASE`, `PGUSER` e `PGPASSWORD` | Variáveis de mesmo nome, na aba **Variables** do Postgres |
+| `API_USER` e `API_PASSWORD` | Você escolhe: são o login da API. Use uma senha longa, com pelo menos 12 caracteres |
 
 Exemplo com valores fictícios:
 
@@ -263,6 +277,8 @@ PGPORT=12345
 PGDATABASE=railway
 PGUSER=postgres
 PGPASSWORD=sua-senha
+API_USER=seu-usuario
+API_PASSWORD=uma-senha-longa-da-api
 ```
 
  - Não use aspas nem espaços em volta dos valores.
@@ -293,6 +309,7 @@ Com o banco ainda vazio, o resultado esperado é o erro `Schema-validation: miss
 | `Schema-validation: missing table` | A conexão está certa. Siga para o passo 5 |
 | `Started Application` | A conexão está certa e as tabelas já existem. Pule o passo 5 |
 | `JDBC URL invalid port number: ${PGPORT}` | Faltam `PGHOST` ou `PGPORT` no `.env`, ou o arquivo não está na raiz do projeto |
+| `Could not resolve placeholder 'API_USER'` ou `'API_PASSWORD'` | Falta o login da API no `.env` |
 | `UnknownHostException` | O `PGHOST` está errado ou é o endereço interno |
 | `Connection refused` ou `timed out` | Confira o `PGPORT` e se o TCP Proxy está ativo |
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD` |
@@ -349,9 +366,11 @@ Depois da configuração inicial, **cada merge na `main` publica a nova versão 
     PGDATABASE=${{Postgres.PGDATABASE}}
     PGUSER=${{Postgres.PGUSER}}
     PGPASSWORD=${{Postgres.PGPASSWORD}}
+    API_USER=seu-usuario
+    API_PASSWORD=uma-senha-longa-da-api
     ```
 
-    Copie exatamente assim: a Railway troca cada `${{...}}` pelo valor real. Se o serviço do banco tiver outro nome, troque `Postgres` por ele.
+    Escolha o `API_USER` e a `API_PASSWORD`, que são o login da API. O resto, copie exatamente assim: a Railway troca cada `${{...}}` pelo valor real. Se o serviço do banco tiver outro nome, troque `Postgres` por ele.
  5. Em **Settings → Networking**, clique em **Generate Domain** para criar o endereço público. Mantenha a rede privada (**Private Networking**) ativa, porque a aplicação a usa para acessar o banco.
  6. Aplique as mudanças (**Deploy**).
 
@@ -367,6 +386,7 @@ Se o deploy falhar, abra os logs dele e procure:
 | Mensagem | O que fazer |
 |---|---|
 | `The connection attempt failed` ou `timed out` | As variáveis apontam para um banco que não responde. Confira se estão como no passo 4 |
+| `Could not resolve placeholder 'API_PASSWORD'` | Faltam `API_USER` e `API_PASSWORD` nas variáveis, como no passo 4 |
 | `password authentication failed` | Confira `PGUSER` e `PGPASSWORD`, como no passo 4 |
 | `Schema-validation: missing table` | A conexão funcionou, mas faltam as tabelas. Volte ao passo 2 |
 

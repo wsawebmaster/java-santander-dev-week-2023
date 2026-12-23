@@ -1,0 +1,71 @@
+package me.dio.config;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+// Usa o H2 no lugar do PostgreSQL, para nunca tocar no banco real
+@ActiveProfiles("prd")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=jdbc:h2:mem:prd-security",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "API_USER=tester",
+        "API_PASSWORD=senha-de-teste-123"
+})
+class PrdSecurityTests {
+
+    @Autowired
+    private TestRestTemplate rest;
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/users/1", "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/", "/error"})
+    void blocksRequestsWithoutLogin(String path) {
+        assertThat(rest.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void blocksCreationWithoutLogin() throws Exception {
+        // O cliente do TestRestTemplate não consegue ler um 401 em resposta a um POST
+        var request = HttpRequest.newBuilder(URI.create(rest.getRootUri() + "/users"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build();
+        var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding());
+        assertThat(response.statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void blocksWrongPassword() {
+        assertThat(rest.withBasicAuth("tester", "senha-errada-123").getForEntity("/users/1", String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void allowsRequestsWithLogin() {
+        var logged = rest.withBasicAuth("tester", "senha-de-teste-123");
+        assertThat(logged.getForEntity("/v3/api-docs", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(logged.getForEntity("/swagger-ui/index.html", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(logged.getForEntity("/users/999", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(logged.getForEntity("/", String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(logged.postForEntity("/users", user(), String.class).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    }
+
+    private static Map<String, Object> user() {
+        return Map.of("name", "Teste", "account", Map.of("number", "1"), "card", Map.of("number", "1"));
+    }
+}
