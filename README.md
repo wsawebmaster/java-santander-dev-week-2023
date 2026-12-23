@@ -135,10 +135,14 @@ Para cadastrar mais de um usuário, troque o número da conta (`account.number`)
 |---|---|
 | `200` | Usuário encontrado |
 | `201` | Usuário cadastrado |
+| `400` | O JSON está com erro de escrita, ou o `id` não é um número |
 | `401` | Faltou o login, ou o usuário ou a senha estão errados. Veja [Login da API online](#-login-da-api-online) |
 | `404` com `Resource ID not found.` | Não existe usuário com esse `id`. A API está funcionando |
 | `422` com `This Account number already exists.` | O número da conta já foi usado. Troque-o |
-| `500` com `Unexpected server error` | Erro inesperado. Confira se o número do cartão já foi usado e se o JSON está correto |
+| `422` com `This Card number already exists.` | O número do cartão já foi usado. Troque-o |
+| `422` com `... is required.` | Falta o nome, o número da conta ou o número do cartão |
+| `422` com `Invalid or repeated data.` | Algum valor é longo demais, grande demais ou repetido |
+| `500` com `Unexpected server error` | Erro inesperado na aplicação. Veja os logs |
 | `502` (só no online) | A aplicação está fora do ar na Railway. Veja [Publicar na Railway](#-publicar-na-railway-deploy) |
 | Página não abre (só no local) | A aplicação não está rodando no seu computador |
 
