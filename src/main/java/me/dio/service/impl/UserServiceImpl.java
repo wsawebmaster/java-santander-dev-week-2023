@@ -43,7 +43,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public User update(Long id, User userToUpdate) {
-        var user = findById(id);
+        var user = findByIdForChange(id);
         requireData(userToUpdate);
         var newAccount = userToUpdate.getAccount();
         var newCard = userToUpdate.getCard();
@@ -71,7 +71,11 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void delete(Long id) {
-        userRepository.delete(findById(id));
+        userRepository.delete(findByIdForChange(id));
+    }
+
+    private User findByIdForChange(Long id) {
+        return userRepository.findByIdForChange(id).orElseThrow(NoSuchElementException::new);
     }
 
     private static <T> void replaceItems(List<T> current, List<T> replacement) {

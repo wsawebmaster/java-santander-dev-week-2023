@@ -19,7 +19,10 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -259,14 +262,51 @@ class UserControllerTests {
     }
 
     @Test
-    void answersNotFoundWhenAnotherRequestDeletesFirst() {
+    void answersNotFoundWhenAnotherRequestDeletesFirst() throws Exception {
         for (int i = 0; i < 20; i++) {
             long id = create(userWithItems("Ana", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
 
-            var requests = Stream.generate(() -> CompletableFuture.supplyAsync(() -> delete(id).getStatusCode().value()))
-                    .limit(4).toList();
+            Callable<Integer> delete = () -> delete(id).getStatusCode().value();
 
-            assertThat(requests.stream().map(CompletableFuture::join)).containsExactlyInAnyOrder(204, 404, 404, 404);
+            assertThat(atTheSameTime(List.of(delete, delete, delete, delete)))
+                    .containsExactlyInAnyOrder(204, 404, 404, 404);
+        }
+    }
+
+    @Test
+    void acceptsUpdatesAtTheSameTime() throws Exception {
+        long id = create(userWithItems("Ana", unique(), unique()), JsonNode.class).getBody().get("id").asLong();
+        long features = count("tb_feature");
+        long news = count("tb_news");
+
+        for (int i = 0; i < 20; i++) {
+            var updates = Stream.of("A", "B", "C", "D").map(name -> {
+                String body = userWithItems(name, unique(), unique());
+                return (Callable<Integer>) () -> update(id, body, String.class).getStatusCode().value();
+            }).toList();
+
+            assertThat(atTheSameTime(updates)).containsOnly(200);
+            assertThat(find(id).get("features")).hasSize(2);
+            assertThat(count("tb_feature")).isEqualTo(features);
+            assertThat(count("tb_news")).isEqualTo(news);
+        }
+    }
+
+    // A barreira faz todas as requisições começarem juntas
+    private static List<Integer> atTheSameTime(List<Callable<Integer>> requests) throws Exception {
+        var barrier = new CyclicBarrier(requests.size());
+        var executor = Executors.newFixedThreadPool(requests.size());
+        try {
+            var results = new ArrayList<Integer>();
+            for (var result : executor.invokeAll(requests.stream().map(request -> (Callable<Integer>) () -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return request.call();
+            }).toList())) {
+                results.add(result.get());
+            }
+            return results;
+        } finally {
+            executor.shutdownNow();
         }
     }
 
