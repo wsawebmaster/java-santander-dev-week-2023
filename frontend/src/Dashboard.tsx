@@ -1,80 +1,66 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Account from './Account'
+import Admin from './Admin'
 import type { Api } from './api'
-import Icon from './Icon'
-import Page from './Page'
 import type { User } from './types'
-import UserDetails from './UserDetails'
 import UserForm from './UserForm'
-import UserList from './UserList'
-import UserSearch from './UserSearch'
 
-type View =
-  | { name: 'menu' | 'list' | 'search' | 'new' }
-  | { name: 'details'; id: number }
-  | { name: 'edit'; user: User }
+type View = { name: 'account' | 'admin' | 'new' } | { name: 'edit'; user: User }
 
-const OPTIONS = [
-  { view: 'list', title: 'Listar usuários', text: 'Ver todos e abrir um deles para editar ou excluir' },
-  { view: 'new', title: 'Cadastrar usuário', text: 'Criar um usuário com conta e cartão' },
-  { view: 'search', title: 'Buscar por id', text: 'Abrir um usuário pelo número dele' },
-] as const
+const MESSAGE_TIME = 6000
 
 export default function Dashboard({ api, onLogout }: { api: Api; onLogout: () => void }) {
-  const [view, setView] = useState<View>({ name: 'menu' })
+  const [view, setView] = useState<View>({ name: 'account' })
+  const [selectedId, setSelectedId] = useState<number | null>(null)
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => setMessage(''), MESSAGE_TIME)
+    return () => clearTimeout(timer)
+  }, [message])
 
   function go(next: View, notice = '') {
     setView(next)
     setMessage(notice)
+    window.scrollTo(0, 0)
   }
 
   return (
     <>
       <header>
         <div className="inner">
-          {view.name === 'menu'
-            ? <strong>Dev Week 2023</strong>
-            : <button type="button" onClick={() => go({ name: 'menu' })}>← Menu</button>}
           <button type="button" onClick={onLogout}>Sair</button>
+          <strong>Dev Week 2023</strong>
+          {view.name === 'account'
+            ? <button type="button" onClick={() => go({ name: 'admin' })}>Administrar dados</button>
+            : <button type="button" onClick={() => go({ name: 'account' })}>Voltar à conta</button>}
         </div>
       </header>
 
-      {view.name === 'menu' && (
-        <Page title={`Olá, ${api.username}`} subtitle="O que você quer fazer?">
-          <div className="menu">
-            {OPTIONS.map((option) => (
-              <button type="button" className="card" key={option.view} onClick={() => go({ name: option.view })}>
-                <Icon name={option.view} />
-                <strong>{option.title}</strong>
-                <span>{option.text}</span>
-              </button>
-            ))}
-          </div>
-        </Page>
-      )}
-      {view.name === 'list' && <UserList api={api} onOpen={(id) => go({ name: 'details', id })} />}
-      {view.name === 'search' && <UserSearch onOpen={(id) => go({ name: 'details', id })} />}
-      {view.name === 'details' && (
-        <UserDetails
+      {view.name === 'account' && <Account api={api} id={selectedId} onNotice={setMessage} />}
+      {view.name === 'admin' && (
+        <Admin
           api={api}
-          id={view.id}
+          onSelect={(id) => {
+            setSelectedId(id)
+            go({ name: 'account' })
+          }}
+          onCreate={() => go({ name: 'new' })}
           onEdit={(user) => go({ name: 'edit', user })}
-          onDeleted={(name) => go({ name: 'list' }, `Usuário ${name} excluído.`)}
+          onDeleted={(user) => {
+            // Se era a conta em exibição, a tela inicial volta para a primeira cadastrada
+            if (user.id === selectedId) setSelectedId(null)
+            setMessage(`Usuário ${user.name} excluído.`)
+          }}
         />
       )}
-      {view.name === 'new' && (
+      {(view.name === 'new' || view.name === 'edit') && (
         <UserForm
           api={api}
-          onSaved={(user) => go({ name: 'details', id: user.id }, 'Usuário cadastrado.')}
-          onCancel={() => go({ name: 'menu' })}
-        />
-      )}
-      {view.name === 'edit' && (
-        <UserForm
-          api={api}
-          user={view.user}
-          onSaved={(user) => go({ name: 'details', id: user.id }, 'Alterações salvas.')}
-          onCancel={() => go({ name: 'details', id: view.user.id })}
+          user={view.name === 'edit' ? view.user : undefined}
+          onSaved={() => go({ name: 'admin' }, view.name === 'edit' ? 'Alterações salvas.' : 'Usuário cadastrado.')}
+          onCancel={() => go({ name: 'admin' })}
         />
       )}
 

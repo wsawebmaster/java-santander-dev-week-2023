@@ -41,7 +41,7 @@ export function createApi(username: string, password: string) {
   async function request(path: string, method = 'GET', body?: NewUser) {
     let response: Response
     try {
-      response = await fetch(`/api${path}`, {
+      response = await fetch(path, {
         method,
         headers: {
           Authorization: authorization,
@@ -59,7 +59,6 @@ export function createApi(username: string, password: string) {
   }
 
   return {
-    username,
     list: async (): Promise<User[]> => (await request('/users')).json(),
     find: async (id: number): Promise<User> => (await request(`/users/${id}`)).json(),
     create: async (user: NewUser): Promise<User> => (await request('/users', 'POST', user)).json(),

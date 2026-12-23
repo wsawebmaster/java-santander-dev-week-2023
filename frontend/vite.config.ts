@@ -4,12 +4,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // O navegador chama /api/users e o Vite repassa para http://localhost:8080/users
+    // No computador, o Vite repassa /users para a API. Online, as telas e a API têm o mesmo endereço
     proxy: {
-      '/api': {
-        target: process.env.API_URL ?? 'http://localhost:8080',
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+      '/users': process.env.API_URL ?? 'http://localhost:8080',
     },
   },
   test: {
