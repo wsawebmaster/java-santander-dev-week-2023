@@ -16,3 +16,8 @@ management:
       # O endereço é público: informa só se está no ar, sem detalhes
       show-details: never
       show-components: never
+      probes:
+        enabled: false
+      # Reaproveita a resposta, para que muitos acessos não sobrecarreguem o banco
+      cache:
+        time-to-live: 10s

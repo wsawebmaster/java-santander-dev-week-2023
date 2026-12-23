@@ -413,7 +413,7 @@ Este projeto partiu do código da [Santander Dev Week 2023](https://github.com/f
 | **Cadastro** | Enviar o `id` de um usuário existente o sobrescrevia, e dava para cadastrar sem nome, conta ou cartão | O `id` enviado é ignorado, e os dados obrigatórios são conferidos |
 | **Mensagens de erro** | Vários erros de preenchimento viravam `500` | Cada caso tem o código certo e uma mensagem. Veja [O que cada resposta significa](#o-que-cada-resposta-significa) |
 | **Versões** | Spring Boot 3.1, Gradle 7.6 e springdoc 2.1 | Spring Boot 4.2, Gradle 8.14 e springdoc 3.3 |
-| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 37 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
+| **Testes** | 1 teste, que só conferia se a aplicação iniciava | 38 testes, que rodam sozinhos em cada pull request. Veja [Testes automatizados](#testes-automatizados) |
 | **Deploy** | A API podia ficar fora do ar durante a troca de versão | A versão nova só entra no ar depois de responder que está funcionando |
 | **Senhas** | Os dados do banco só podiam vir de variáveis de ambiente | Também podem ficar no arquivo `.env`, que não vai para o Git |
 | **Java** | Instalação manual | `mise install` instala a versão certa |
